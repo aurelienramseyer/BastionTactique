@@ -58,22 +58,22 @@ const UPGRADE_KEYS: UpgradeKey[] = ['production', 'defense', 'speed', 'artillery
 const TowerLegendIcons = {
   caserne: () => (
     <svg viewBox="0 0 28 28" className="h-6 w-6 shrink-0" aria-hidden="true">
-      <circle cx="14" cy="14" r="9" fill="#2563eb" />
+      <circle cx="14" cy="14" r="9.5" fill="#2563eb" stroke="#1e40af" strokeWidth="1" />
       {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
         <rect
           key={deg}
           x="21.5"
           y="12.2"
-          width="3.5"
+          width="3.6"
           height="3.6"
           rx="1"
-          fill="#ffffff"
+          fill="#dbeafe"
           stroke="#1e40af"
-          strokeWidth="0.8"
+          strokeWidth="0.9"
           transform={`rotate(${deg} 14 14)`}
         />
       ))}
-      <circle cx="14" cy="14" r="5" fill="#ffffff" />
+      <circle cx="14" cy="14" r="5" fill="#2563eb" stroke="rgba(255,255,255,0.5)" strokeWidth="1" />
     </svg>
   ),
   rapide: () => (
@@ -86,32 +86,32 @@ const TowerLegendIcons = {
           width="4.8"
           height="5"
           rx="1.2"
-          fill="#f59e0b"
+          fill="#2563eb"
           transform={`rotate(${deg} 14 14)`}
         />
       ))}
-      <circle cx="14" cy="14" r="9" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.2" />
-      <circle cx="14" cy="14" r="6.5" fill="#2563eb" />
-      <polygon points="15,8.5 10.5,14.5 14,14.5 12.8,19.5 17.8,13 14.3,13" fill="#fef08a" />
+      <circle cx="14" cy="14" r="9.2" fill="#2563eb" stroke="#ffffff" strokeWidth="1.2" />
+      <circle cx="14" cy="14" r="6.8" fill="#1e40af" />
+      <polygon points="15,8.2 10.2,14.6 13.8,14.6 12.6,19.8 17.8,13 14.2,13" fill="#fef08a" />
     </svg>
   ),
   bastion: () => (
     <svg viewBox="0 0 28 28" className="h-6 w-6 shrink-0" aria-hidden="true">
       <polygon
-        points="10,4 18,4 24,10 24,18 18,24 10,24 4,18 4,10"
-        fill="#334155"
-        stroke="#0f172a"
-        strokeWidth="1.2"
-      />
-      <polygon
-        points="11,6.5 17,6.5 21.5,11 21.5,17 17,21.5 11,21.5 6.5,17 6.5,11"
+        points="10,3.5 18,3.5 24.5,10 24.5,18 18,24.5 10,24.5 3.5,18 3.5,10"
         fill="#2563eb"
+        stroke="#1e40af"
+        strokeWidth="1.4"
       />
+      <rect x="4" y="4" width="4.5" height="4.5" rx="1" fill="#1e40af" transform="rotate(45 6.2 6.2)" />
+      <rect x="19.5" y="4" width="4.5" height="4.5" rx="1" fill="#1e40af" transform="rotate(45 21.7 6.2)" />
+      <rect x="4" y="19.5" width="4.5" height="4.5" rx="1" fill="#1e40af" transform="rotate(45 6.2 21.7)" />
+      <rect x="19.5" y="19.5" width="4.5" height="4.5" rx="1" fill="#1e40af" transform="rotate(45 21.7 21.7)" />
       <rect x="14" y="10.2" width="12" height="3.2" rx="1" fill="#0f172a" />
       <rect x="14" y="14.6" width="12" height="3.2" rx="1" fill="#0f172a" />
       <rect x="24" y="10" width="2.4" height="3.6" fill="#f59e0b" />
       <rect x="24" y="14.4" width="2.4" height="3.6" fill="#f59e0b" />
-      <circle cx="13" cy="14" r="4.8" fill="#ffffff" />
+      <circle cx="13" cy="14" r="5" fill="#2563eb" stroke="rgba(255,255,255,0.5)" strokeWidth="1" />
     </svg>
   ),
 };
