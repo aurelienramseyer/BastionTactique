@@ -62,6 +62,7 @@ export interface TranslationPack {
   unitsTitle: string;
   unitsSub: string;
   colCost: string;
+  colTower: string;
   colPower: string;
   colSpeed: string;
   popBlocked: string;
@@ -141,6 +142,7 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     unitsTitle: 'Niveaux des unités',
     unitsSub: 'Améliorez vos tours pour déployer des unités plus puissantes',
     colCost: 'Coût',
+    colTower: 'Tour',
     colPower: 'Force',
     colSpeed: 'Vitesse',
     popBlocked: 'Bloqué',
@@ -250,6 +252,7 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     unitsTitle: 'Einheitenstufen',
     unitsSub: 'Verbessere deine Türme für stärkere Einheiten',
     colCost: 'Kosten',
+    colTower: 'Turm',
     colPower: 'Stärke',
     colSpeed: 'Tempo',
     popBlocked: 'Blockiert',
@@ -359,6 +362,7 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     unitsTitle: 'Unit tiers',
     unitsSub: 'Upgrade your towers to deploy stronger units',
     colCost: 'Cost',
+    colTower: 'Tower',
     colPower: 'Power',
     colSpeed: 'Speed',
     popBlocked: 'Blocked',

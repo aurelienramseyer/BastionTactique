@@ -177,6 +177,7 @@ export interface UnitTierInfo {
   name: string;
   shortName: string;
   cost: number;
+  towerImpact: number;
   hp: number;
   speed: number;
   hitRadius: number;
@@ -190,6 +191,7 @@ export const UNIT_TIER_META: Record<UnitTier, UnitTierInfo> = {
     name: 'Soldat',
     shortName: 'Soldat',
     cost: 1,
+    towerImpact: 1,
     hp: 1,
     speed: 112,
     hitRadius: 12.5,
@@ -201,6 +203,7 @@ export const UNIT_TIER_META: Record<UnitTier, UnitTierInfo> = {
     name: 'Soldat fort',
     shortName: 'Fort',
     cost: 2,
+    towerImpact: 1,
     hp: 2.4,
     speed: 105,
     hitRadius: 14.5,
@@ -212,6 +215,7 @@ export const UNIT_TIER_META: Record<UnitTier, UnitTierInfo> = {
     name: 'Voiture',
     shortName: 'Voiture',
     cost: 3,
+    towerImpact: 2,
     hp: 3.6,
     speed: 138,
     hitRadius: 16.5,
@@ -223,6 +227,7 @@ export const UNIT_TIER_META: Record<UnitTier, UnitTierInfo> = {
     name: 'Char',
     shortName: 'Char',
     cost: 5,
+    towerImpact: 2,
     hp: 6.4,
     speed: 86,
     hitRadius: 19.5,
@@ -234,6 +239,7 @@ export const UNIT_TIER_META: Record<UnitTier, UnitTierInfo> = {
     name: 'Char fort',
     shortName: 'Char fort',
     cost: 8,
+    towerImpact: 2,
     hp: 11,
     speed: 74,
     hitRadius: 23,
@@ -266,6 +272,9 @@ export interface Unit {
   maxHp: number;
   isHeavy: boolean;
   flash: number;
+  fireCooldown: number;
+  turretAngle: number;
+  muzzleFlash: number;
 }
 
 export interface Projectile {
@@ -281,6 +290,7 @@ export interface Projectile {
   damage: number;
   splashRadius: number;
   targetUnitId: number | null;
+  kind?: 'artillery' | 'tank';
 }
 
 export interface Particle {

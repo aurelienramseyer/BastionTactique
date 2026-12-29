@@ -172,6 +172,14 @@ class SoundEngine {
     this.noiseBurst(0.18, 420, 0.8, 0.16);
   }
 
+  // Snappy twin-cannon fire for moving Char fort units
+  playTankFire() {
+    if (!this.canPlay('tankFire', 120)) return;
+    this.tone(210, 72, 0.12, 'sawtooth', 0.085);
+    this.tone(160, 58, 0.14, 'triangle', 0.1);
+    this.noiseBurst(0.09, 780, 1.1, 0.09);
+  }
+
   playExplosion() {
     if (!this.canPlay('boom', 130)) return;
     this.tone(92, 34, 0.25, 'sine', 0.16);

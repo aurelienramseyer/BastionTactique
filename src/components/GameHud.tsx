@@ -1054,7 +1054,11 @@ const UnitsGuideModal: React.FC<{ language: Language; onClose: () => void }> = (
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 text-right text-sm font-bold tabular-nums">
+                <div className="flex items-center gap-3.5 text-right text-sm font-bold tabular-nums">
+                  <div>
+                    <div className="text-emerald-700">±{info.towerImpact}</div>
+                    <div className="text-xs font-medium text-slate-500">{tr.colTower}</div>
+                  </div>
                   <div>
                     <div className="text-slate-900">{info.cost}</div>
                     <div className="text-xs font-medium text-slate-500">{tr.colCost}</div>

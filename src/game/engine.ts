@@ -1287,6 +1287,24 @@ export class TowerWarEngine {
       u.x = pos.x + perpX * u.lateral;
       u.y = pos.y + perpY * u.lateral;
 
+      // Tier 5 Char fort turret tracks and fires on nearby enemies while rolling
+      if (u.tier === 5) {
+        u.muzzleFlash = Math.max(0, u.muzzleFlash - dt * 6);
+        u.fireCooldown = Math.max(0, u.fireCooldown - dt);
+        const enemy = this.findClosestEnemyFromPoint(u.x, u.y, u.faction, 170);
+        if (enemy) {
+          const desired = Math.atan2(enemy.y - u.y, enemy.x - u.x);
+          u.turretAngle = this.lerpAngle(u.turretAngle, desired, Math.min(1, dt * 11));
+          if (u.fireCooldown <= 0) {
+            this.fireTankCannon(u, enemy);
+            u.fireCooldown = 0.95;
+            u.muzzleFlash = 1.0;
+          }
+        } else {
+          u.turretAngle = this.lerpAngle(u.turretAngle, u.angle, Math.min(1, dt * 6));
+        }
+      }
+
       // Arrived at target rim
       const arriveDist = to.radius / Math.max(60, u.length);
       if (u.t >= 1 - arriveDist * 0.65) {
@@ -1414,6 +1432,9 @@ export class TowerWarEngine {
       maxHp: meta.hp,
       isHeavy: tier >= 4,
       flash: 0,
+      fireCooldown: 0.45,
+      turretAngle: Math.atan2(to.y - from.y, to.x - from.x),
+      muzzleFlash: 0,
     });
 
     if (tier >= 4) {
@@ -1428,13 +1449,15 @@ export class TowerWarEngine {
 
   private resolveUnitArrival(u: Unit, target: Tower) {
     const pal = getFactionPalette(u.faction);
+    const impact = UNIT_TIER_META[u.tier].towerImpact; // 1 for soldiers, 2 for vehicles
+
     if (target.faction === u.faction) {
       if (u.carrying) {
         const isGold = u.carrying === 'gold';
         const srcNode = this.getNode(u.fromId);
         const bonus = srcNode ? srcNode.bonus : isGold ? 8 : 4;
         const softMax = getTowerMaxTroops(target.type, target.level) + 28;
-        target.troops = Math.min(softMax, target.troops + u.cost + bonus);
+        target.troops = Math.min(softMax, target.troops + impact + bonus);
         target.squash = Math.max(target.squash, 0.14);
 
         const lootColor = isGold ? '#fbbf24' : '#cbd5e1';
@@ -1443,7 +1466,7 @@ export class TowerWarEngine {
         this.spawnPop(
           target.x,
           target.y - target.radius - 14,
-          `+${bonus}`,
+          `+${impact + bonus}`,
           isGold ? '#b45309' : '#475569',
           isGold ? 1.15 : 1.0
         );
@@ -1460,18 +1483,16 @@ export class TowerWarEngine {
         return;
       }
 
-      // Friendly reinforcement restores exact troop cost (prevents free-troop inflation)
+      // Friendly reinforcement: +1 for soldiers, +2 for vehicles
       const softMax = getTowerMaxTroops(target.type, target.level) + 18;
-      target.troops = Math.min(softMax, target.troops + u.cost);
+      target.troops = Math.min(softMax, target.troops + impact);
       target.squash = Math.max(target.squash, u.tier >= 4 ? 0.1 : 0.06);
       this.spawnBurst(u.x, u.y, pal.light, u.tier >= 3 ? 5 : 3, 'circle');
       return;
     }
 
-    // Attacking enemy or neutral tower (higher tiers carry a combat efficiency bonus)
-    const defMult = target.faction === 'neutral' ? 1.0 : this.getTowerDefenseMult(target);
-    const dmg = u.hp / defMult;
-    target.troops -= dmg;
+    // Attacking enemy or neutral tower: -1 for soldiers, -2 for vehicles
+    target.troops -= impact;
     target.hitFlash = u.tier >= 4 ? 1.0 : 0.85;
     target.squash = Math.max(target.squash, u.tier >= 5 ? 0.2 : u.tier >= 4 ? 0.16 : 0.1);
     this.spawnBurst(u.x, u.y, pal.light, u.tier >= 4 ? 10 : u.tier === 3 ? 7 : 4, 'spark');
@@ -1579,6 +1600,7 @@ export class TowerWarEngine {
       damage: 1 + (tower.level === 3 ? 1 : 0),
       splashRadius: 34 + (tower.level - 1) * 8,
       targetUnitId: target.id,
+      kind: 'artillery',
     });
 
     tower.squash = 0.16;
@@ -1588,11 +1610,41 @@ export class TowerWarEngine {
     }
   }
 
+  private fireTankCannon(shooter: Unit, target: Unit) {
+    const leadX = target.x + Math.cos(target.angle) * 14;
+    const leadY = target.y + Math.sin(target.angle) * 14;
+    const barrelLen = UNIT_TIER_META[5].size * 1.25;
+    const sx = shooter.x + Math.cos(shooter.turretAngle) * barrelLen;
+    const sy = shooter.y + Math.sin(shooter.turretAngle) * barrelLen;
+
+    this.projectiles.push({
+      id: this.nextProjId++,
+      faction: shooter.faction,
+      sx,
+      sy,
+      tx: leadX,
+      ty: leadY,
+      t: 0,
+      duration: 0.22,
+      arcHeight: 8,
+      damage: 2.2,
+      splashRadius: 20,
+      targetUnitId: target.id,
+      kind: 'tank',
+    });
+
+    this.spawnBurst(sx, sy, '#fde047', 4, 'spark');
+    if (this.mode === 'PLAYING') {
+      soundEngine.playTankFire();
+    }
+  }
+
   private resolveProjectileImpact(pr: Projectile) {
     const pal = getFactionPalette(pr.faction);
-    this.spawnRing(pr.tx, pr.ty, pr.splashRadius, pal.light);
-    this.spawnBurst(pr.tx, pr.ty, '#f59e0b', 10, 'spark');
-    this.spawnBurst(pr.tx, pr.ty, '#e2e8f0', 7, 'circle');
+    const isTank = pr.kind === 'tank';
+    this.spawnRing(pr.tx, pr.ty, pr.splashRadius, isTank ? '#fde047' : pal.light);
+    this.spawnBurst(pr.tx, pr.ty, '#f59e0b', isTank ? 5 : 10, 'spark');
+    this.spawnBurst(pr.tx, pr.ty, '#e2e8f0', isTank ? 3 : 7, 'circle');
 
     let kills = 0;
     for (let i = this.units.length - 1; i >= 0; i--) {
@@ -1608,8 +1660,12 @@ export class TowerWarEngine {
       }
     }
     if (this.mode === 'PLAYING') {
-      soundEngine.playExplosion();
-      if (kills >= 2) this.shakeMag = Math.max(this.shakeMag, 3.2);
+      if (!isTank) {
+        soundEngine.playExplosion();
+        if (kills >= 2) this.shakeMag = Math.max(this.shakeMag, 3.2);
+      } else if (kills > 0) {
+        soundEngine.playClash();
+      }
     }
   }
 
@@ -2407,6 +2463,10 @@ export class TowerWarEngine {
         g.fill();
         g.stroke();
 
+        // Independently rotating twin-barrel turret aimed at nearby enemies
+        g.save();
+        g.rotate(u.turretAngle - u.angle);
+
         // Twin heavy steel cannon barrels with golden muzzle brakes
         g.fillStyle = '#0f172a';
         this.roundRect(g, 0, -5.6, size * 1.32, 4.1, 1.4);
@@ -2416,6 +2476,21 @@ export class TowerWarEngine {
         g.fillStyle = '#f59e0b';
         g.fillRect(size * 1.12, -6.2, 4.8, 5.2);
         g.fillRect(size * 1.12, 1.0, 4.8, 5.2);
+
+        // Bright muzzle blast flare when firing
+        if (u.muzzleFlash > 0.05) {
+          const mf = u.muzzleFlash;
+          g.fillStyle = `rgba(254, 240, 138, ${mf * 0.92})`;
+          g.beginPath();
+          g.arc(size * 1.42, -3.5, 4.8 + mf * 3.5, 0, Math.PI * 2);
+          g.arc(size * 1.42, 3.5, 4.8 + mf * 3.5, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = `rgba(255, 255, 255, ${mf})`;
+          g.beginPath();
+          g.arc(size * 1.38, -3.5, 2.4 + mf * 1.8, 0, Math.PI * 2);
+          g.arc(size * 1.38, 3.5, 2.4 + mf * 1.8, 0, Math.PI * 2);
+          g.fill();
+        }
 
         // Heavy octagonal turret with golden crown ring
         g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
@@ -2430,6 +2505,8 @@ export class TowerWarEngine {
         g.beginPath();
         g.arc(-size * 0.06, 0, size * 0.16, 0, Math.PI * 2);
         g.fill();
+
+        g.restore();
       }
 
       g.restore();
@@ -3053,21 +3130,40 @@ export class TowerWarEngine {
       const ly = pr.sy + (pr.ty - pr.sy) * pr.t;
       const height = Math.sin(pr.t * Math.PI) * pr.arcHeight;
 
-      // Ground target shadow reticle
       g.save();
-      g.fillStyle = 'rgba(15, 23, 42, 0.2)';
-      g.beginPath();
-      g.ellipse(lx, ly, 6 - pr.t * 1.5, 3.5, 0, 0, Math.PI * 2);
-      g.fill();
+      if (pr.kind === 'tank') {
+        const ang = Math.atan2(pr.ty - pr.sy, pr.tx - pr.sx);
+        // Subtle ground shadow dot
+        g.fillStyle = 'rgba(15, 23, 42, 0.18)';
+        g.beginPath();
+        g.ellipse(lx, ly + 2, 4.5, 2.2, ang, 0, Math.PI * 2);
+        g.fill();
 
-      // Shell body elevated in arc
-      g.fillStyle = '#1e293b';
-      g.strokeStyle = '#fbbf24';
-      g.lineWidth = 1.6;
-      g.beginPath();
-      g.arc(lx, ly - height, 5.2, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
+        // Snappy golden tracer shell streak
+        g.translate(lx, ly - height);
+        g.rotate(ang);
+        g.fillStyle = '#f59e0b';
+        this.roundRect(g, -9, -2.6, 13, 5.2, 2.6);
+        g.fill();
+        g.fillStyle = '#fef9c3';
+        this.roundRect(g, -3, -1.6, 7.5, 3.2, 1.6);
+        g.fill();
+      } else {
+        // Ground target shadow reticle
+        g.fillStyle = 'rgba(15, 23, 42, 0.2)';
+        g.beginPath();
+        g.ellipse(lx, ly, 6 - pr.t * 1.5, 3.5, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Shell body elevated in arc
+        g.fillStyle = '#1e293b';
+        g.strokeStyle = '#fbbf24';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.arc(lx, ly - height, 5.2, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
       g.restore();
     }
   }
@@ -3207,11 +3303,20 @@ export class TowerWarEngine {
   }
 
   private findClosestEnemyUnit(tower: Tower, maxRange: number): Unit | null {
+    return this.findClosestEnemyFromPoint(tower.x, tower.y, tower.faction, maxRange);
+  }
+
+  private findClosestEnemyFromPoint(
+    x: number,
+    y: number,
+    faction: Faction,
+    maxRange: number
+  ): Unit | null {
     let best: Unit | null = null;
     let bestD = maxRange;
     for (const u of this.units) {
-      if (u.faction === tower.faction) continue;
-      const d = Math.hypot(u.x - tower.x, u.y - tower.y);
+      if (u.faction === faction || u.hp <= 0) continue;
+      const d = Math.hypot(u.x - x, u.y - y);
       if (d < bestD) {
         bestD = d;
         best = u;
