@@ -71,6 +71,8 @@ export interface TranslationPack {
   resetConfirmHint: string;
   resetConfirmBtn: string;
   cancelBtn: string;
+  resourceGold: string;
+  resourceSilver: string;
   upgradeMeta: Record<'production' | 'defense' | 'speed' | 'artillery', { label: string; shortDesc: string }>;
   unitNames: Record<1 | 2 | 3 | 4 | 5, { name: string; unlockHint: string }>;
   levelMeta: Record<number, { name: string; subtitle: string }>;
@@ -148,6 +150,8 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     resetConfirmHint: 'Effacer progression et renforcements ?',
     resetConfirmBtn: 'Tout réinitialiser',
     cancelBtn: 'Annuler',
+    resourceGold: 'OR',
+    resourceSilver: 'ARGENT',
     upgradeMeta: {
       production: {
         label: 'Recrutement',
@@ -255,6 +259,8 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     resetConfirmHint: 'Fortschritt und Verstärkungen löschen?',
     resetConfirmBtn: 'Alles zurücksetzen',
     cancelBtn: 'Abbrechen',
+    resourceGold: 'GOLD',
+    resourceSilver: 'SILBER',
     upgradeMeta: {
       production: {
         label: 'Rekrutierung',
@@ -362,6 +368,8 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     resetConfirmHint: 'Clear progress and all upgrades?',
     resetConfirmBtn: 'Reset all',
     cancelBtn: 'Cancel',
+    resourceGold: 'GOLD',
+    resourceSilver: 'SILVER',
     upgradeMeta: {
       production: {
         label: 'Recruitment',

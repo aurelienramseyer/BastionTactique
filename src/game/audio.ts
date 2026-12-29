@@ -208,6 +208,27 @@ class SoundEngine {
     this.tone(190, 145, 0.09, 'sine', 0.1);
   }
 
+  // Metallic sparkle pickup when a unit collects gold or silver
+  playLootPickup(isGold: boolean) {
+    if (!this.canPlay('lootPick', 85)) return;
+    const f = isGold ? 880 : 698.46;
+    this.tone(f, f * 1.18, 0.09, 'sine', 0.09);
+    this.tone(f * 1.5, f * 1.5, 0.08, 'triangle', 0.05, 0.03);
+  }
+
+  // Warm chime when gold or silver arrives back at the tower
+  playLootDeposit(isGold: boolean) {
+    if (!this.canPlay('lootDep', 95)) return;
+    if (isGold) {
+      this.tone(659.25, 659.25, 0.14, 'triangle', 0.13, 0);
+      this.tone(880, 880, 0.18, 'triangle', 0.12, 0.05);
+      this.tone(1318.5, 1318.5, 0.24, 'sine', 0.08, 0.1);
+    } else {
+      this.tone(587.33, 587.33, 0.12, 'triangle', 0.1, 0);
+      this.tone(783.99, 783.99, 0.18, 'sine', 0.09, 0.05);
+    }
+  }
+
   // Level Victory fanfare
   playVictory() {
     if (this.muted || !this.ctx || !this.masterGain) return;

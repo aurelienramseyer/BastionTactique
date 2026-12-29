@@ -6,6 +6,8 @@ export type Faction = 'player' | 'enemyA' | 'enemyB' | 'neutral';
 
 export type TowerType = 'normal' | 'fortress' | 'factory';
 
+export type ResourceKind = 'gold' | 'silver';
+
 export type UpgradeKey = 'production' | 'defense' | 'speed' | 'artillery';
 
 export interface UpgradeState {
@@ -47,6 +49,28 @@ export interface TowerDef {
   type: TowerType;
   level: 1 | 2 | 3;
   troops: number;
+}
+
+export interface ResourceNodeDef {
+  id: string;
+  x: number;
+  y: number;
+  kind: ResourceKind;
+  charges: number;
+  bonus?: number; // troop value added to tower per pickup (default: 8 gold / 4 silver)
+}
+
+export interface ResourceNode {
+  id: string;
+  x: number;
+  y: number;
+  kind: ResourceKind;
+  charges: number;
+  maxCharges: number;
+  bonus: number;
+  radius: number;
+  pulsePhase: number;
+  hitFlash: number;
 }
 
 export interface DecorProp {
@@ -98,6 +122,7 @@ export interface LevelDef {
   parTime: number; // seconds for 3 stars
   goldReward: number;
   towers: TowerDef[];
+  nodes?: ResourceNodeDef[];
   water?: WaterZone[];
   bridges?: BridgeProp[];
   decor?: DecorProp[];
@@ -136,6 +161,7 @@ export interface Lane {
   id: string;
   fromId: string;
   toId: string;
+  toKind: 'tower' | 'node';
   faction: Faction;
   dispatchTimer: number;
   createdAt: number;
@@ -222,6 +248,9 @@ export interface Unit {
   fromId: string;
   toId: string;
   laneId: string;
+  toKind: 'tower' | 'node';
+  carrying: ResourceKind | null;
+  returning: boolean;
   tier: UnitTier;
   cost: number;
   t: number;        // 0..1 along path

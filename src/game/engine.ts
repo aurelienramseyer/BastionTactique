@@ -16,6 +16,7 @@ import {
   LevelDef,
   Particle,
   Projectile,
+  ResourceNode,
   SaveData,
   Tower,
   Unit,
@@ -25,6 +26,14 @@ import {
   WORLD_H,
   WORLD_W,
 } from './types';
+
+interface LaneEndpoint {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  kind: 'tower' | 'node';
+}
 
 interface SlicePoint {
   x: number;
@@ -76,6 +85,7 @@ export class TowerWarEngine {
 
   // Entities
   private towers: Tower[] = [];
+  private nodes: ResourceNode[] = [];
   private lanes: Lane[] = [];
   private units: Unit[] = [];
   private projectiles: Projectile[] = [];
@@ -98,6 +108,7 @@ export class TowerWarEngine {
   private dragMode: 'none' | 'connect' | 'slice' = 'none';
   private dragSources: string[] = [];
   private hoverTowerId: string | null = null;
+  private hoverNodeId: string | null = null;
   private selectedTowerId: string | null = null;
   private lastClickTowerId: string | null = null;
   private lastClickTime = 0;
@@ -341,6 +352,19 @@ export class TowerWarEngine {
       squash: 0,
       squashVel: 0,
       pulsePhase: idx * 0.9,
+    }));
+
+    this.nodes = (def.nodes ?? []).map((nd, idx) => ({
+      id: nd.id,
+      x: nd.x,
+      y: nd.y,
+      kind: nd.kind,
+      charges: nd.charges,
+      maxCharges: nd.charges,
+      bonus: nd.bonus ?? (nd.kind === 'gold' ? 8 : 4),
+      radius: 26,
+      pulsePhase: idx * 1.15,
+      hitFlash: 0,
     }));
 
     this.aiTimerA = def.ai.enemyA?.startingDelay ?? 2.0;
@@ -623,6 +647,13 @@ export class TowerWarEngine {
         minY = Math.min(minY, t.y - margin);
         maxY = Math.max(maxY, t.y + margin + 10);
       }
+      for (const n of this.nodes) {
+        const margin = n.radius + 38;
+        minX = Math.min(minX, n.x - margin);
+        maxX = Math.max(maxX, n.x + margin);
+        minY = Math.min(minY, n.y - margin);
+        maxY = Math.max(maxY, n.y + margin + 8);
+      }
       minX = Math.max(0, minX);
       minY = Math.max(0, minY);
       maxX = Math.min(WORLD_W, maxX);
@@ -723,6 +754,8 @@ export class TowerWarEngine {
 
     const hov = this.findTowerAt(p.x, p.y, 14);
     this.hoverTowerId = hov ? hov.id : null;
+    const hovNode = !hov ? this.findNodeAt(p.x, p.y, 14) : null;
+    this.hoverNodeId = hovNode ? hovNode.id : null;
 
     if (!this.pointerDown || this.mode !== 'PLAYING') return;
 
@@ -757,7 +790,7 @@ export class TowerWarEngine {
     const dragDist = Math.hypot(p.x - this.dragStartWorldX, p.y - this.dragStartWorldY);
 
     if (this.dragMode === 'connect') {
-      const target = this.findTowerAt(p.x, p.y, 20);
+      const target = this.findTargetAt(p.x, p.y, 20);
       const now = performance.now();
 
       if (dragDist < 16 && this.dragSources.length === 1) {
@@ -775,7 +808,9 @@ export class TowerWarEngine {
       } else if (target) {
         let connected = 0;
         let blocked = 0;
-        let isReinforce = target.faction === 'player';
+        const targetTower = target.kind === 'tower' ? this.getTower(target.id) : null;
+        const targetNode = target.kind === 'node' ? this.getNode(target.id) : null;
+        const isReinforce = targetTower?.faction === 'player';
         for (const srcId of this.dragSources) {
           if (srcId === target.id) continue;
           const src = this.getTower(srcId);
@@ -783,12 +818,19 @@ export class TowerWarEngine {
             blocked++;
             continue;
           }
-          const ok = this.createLane(srcId, target.id, 'player', true);
+          const ok = this.createLane(srcId, target.id, 'player', true, target.kind);
           if (ok) connected++;
         }
         if (connected > 0) {
-          soundEngine.playLaneConnect(isReinforce);
-          this.spawnRing(target.x, target.y, target.radius + 8, isReinforce ? '#60a5fa' : '#f59e0b');
+          soundEngine.playLaneConnect(Boolean(isReinforce || targetNode));
+          const ringColor = targetNode
+            ? targetNode.kind === 'gold'
+              ? '#f59e0b'
+              : '#94a3b8'
+            : isReinforce
+              ? '#60a5fa'
+              : '#f59e0b';
+          this.spawnRing(target.x, target.y, target.radius + 8, ringColor);
         } else if (blocked > 0) {
           soundEngine.playDenied();
           this.spawnPop(target.x, target.y - target.radius - 12, TRANSLATIONS[this.save.language].popBlocked, '#dc2626', 0.95);
@@ -805,8 +847,8 @@ export class TowerWarEngine {
     for (let i = this.lanes.length - 1; i >= 0; i--) {
       const lane = this.lanes[i];
       if (lane.faction !== 'player') continue;
-      const from = this.getTower(lane.fromId);
-      const to = this.getTower(lane.toId);
+      const from = this.getEndpoint(lane.fromId, 'tower');
+      const to = this.getEndpoint(lane.toId, lane.toKind);
       if (!from || !to) continue;
 
       // Sample curve into 6 segments for accurate curved-lane slicing
@@ -876,8 +918,8 @@ export class TowerWarEngine {
     for (let i = this.lanes.length - 1; i >= 0; i--) {
       const l = this.lanes[i];
       if (l.fromId === t.id || l.toId === t.id) continue;
-      const lf = this.getTower(l.fromId);
-      const lt = this.getTower(l.toId);
+      const lf = this.getEndpoint(l.fromId, 'tower');
+      const lt = this.getEndpoint(l.toId, l.toKind);
       if (lf && lt && this.segmentHitsTower(lf, lt, t, 8)) {
         this.lanes.splice(i, 1);
       }
@@ -888,7 +930,12 @@ export class TowerWarEngine {
 
   // --- Lanes management ---
 
-  private segmentHitsTower(from: Tower, to: Tower, obs: Tower, extraPad = 10): boolean {
+  private segmentHitsTower(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    obs: Tower,
+    extraPad = 10
+  ): boolean {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const lenSq = dx * dx + dy * dy;
@@ -901,7 +948,10 @@ export class TowerWarEngine {
     return dist < obs.radius + extraPad;
   }
 
-  private getBlockingTower(from: Tower, to: Tower): Tower | null {
+  private getBlockingTower(
+    from: { id?: string; x: number; y: number },
+    to: { id?: string; x: number; y: number }
+  ): Tower | null {
     let best: Tower | null = null;
     let bestDist = Infinity;
     for (const obs of this.towers) {
@@ -917,18 +967,31 @@ export class TowerWarEngine {
     return best;
   }
 
-  private isLaneBlocked(from: Tower, to: Tower): boolean {
+  private isLaneBlocked(
+    from: { id?: string; x: number; y: number },
+    to: { id?: string; x: number; y: number }
+  ): boolean {
     return this.getBlockingTower(from, to) !== null;
   }
 
-  private createLane(fromId: string, toId: string, faction: Faction, immediateBurst: boolean): boolean {
+  private createLane(
+    fromId: string,
+    toId: string,
+    faction: Faction,
+    immediateBurst: boolean,
+    toKind: 'tower' | 'node' = 'tower'
+  ): boolean {
     const from = this.getTower(fromId);
-    const to = this.getTower(toId);
+    const to = this.getEndpoint(toId, toKind);
     if (!from || !to || from.id === to.id || from.faction !== faction) return false;
+    if (toKind === 'node') {
+      const node = this.getNode(toId);
+      if (!node || node.charges <= 0) return false;
+    }
     if (this.isLaneBlocked(from, to)) return false;
 
     // Duplicate lane? Just bump its flash
-    const existing = this.lanes.find((l) => l.fromId === fromId && l.toId === toId);
+    const existing = this.lanes.find((l) => l.fromId === fromId && l.toId === toId && l.toKind === toKind);
     if (existing) {
       existing.flash = 1.0;
       if (immediateBurst) {
@@ -948,13 +1011,17 @@ export class TowerWarEngine {
     }
 
     // Keep exact shared centerline when an opposite lane exists so units clash head-on!
-    const opposite = this.lanes.find((l) => l.fromId === toId && l.toId === fromId);
+    const opposite =
+      toKind === 'tower'
+        ? this.lanes.find((l) => l.toKind === 'tower' && l.fromId === toId && l.toId === fromId)
+        : undefined;
     const curveOffset = opposite ? -opposite.curveOffset : 0;
 
     const lane: Lane = {
       id: `l_${this.laneSerial++}`,
       fromId,
       toId,
+      toKind,
       faction,
       dispatchTimer: immediateBurst ? 0.08 : 0.25,
       createdAt: this.totalTime,
@@ -1167,12 +1234,19 @@ export class TowerWarEngine {
       }
     }
 
+    // 1b. Decay resource node flash animations
+    for (const n of this.nodes) {
+      n.hitFlash = Math.max(0, n.hitFlash - dt * 4.5);
+    }
+
     // 2. Update lanes & dispatch newly constructed units (never draining garrison!)
     for (let i = this.lanes.length - 1; i >= 0; i--) {
       const lane = this.lanes[i];
       const from = this.getTower(lane.fromId);
-      const to = this.getTower(lane.toId);
-      if (!from || !to || from.faction !== lane.faction) {
+      const to = this.getEndpoint(lane.toId, lane.toKind);
+      const nodeDepleted =
+        lane.toKind === 'node' && ((this.getNode(lane.toId)?.charges ?? 0) <= 0);
+      if (!from || !to || from.faction !== lane.faction || nodeDepleted) {
         this.lanes.splice(i, 1);
         continue;
       }
@@ -1190,11 +1264,11 @@ export class TowerWarEngine {
       }
     }
 
-    // 3. Move units & check arrival
+    // 3. Move units & check arrival (towers and resource caches with return trip)
     for (let i = this.units.length - 1; i >= 0; i--) {
       const u = this.units[i];
-      const from = this.getTower(u.fromId);
-      const to = this.getTower(u.toId);
+      const from = this.getEndpoint(u.fromId);
+      const to = this.getEndpoint(u.toId, u.toKind);
       if (!from || !to) {
         this.units.splice(i, 1);
         continue;
@@ -1213,10 +1287,50 @@ export class TowerWarEngine {
       u.x = pos.x + perpX * u.lateral;
       u.y = pos.y + perpY * u.lateral;
 
-      // Arrived at target tower rim
+      // Arrived at target rim
       const arriveDist = to.radius / Math.max(60, u.length);
       if (u.t >= 1 - arriveDist * 0.65) {
-        this.resolveUnitArrival(u, to);
+        if (u.toKind === 'node') {
+          const node = this.getNode(u.toId);
+          if (node && node.charges > 0) {
+            node.charges -= 1;
+            node.hitFlash = 1.0;
+            u.carrying = node.kind;
+            const isGold = node.kind === 'gold';
+            this.spawnBurst(
+              node.x,
+              node.y,
+              isGold ? '#fbbf24' : '#e2e8f0',
+              isGold ? 9 : 7,
+              'triangle'
+            );
+            if (this.mode === 'PLAYING') {
+              soundEngine.playLootPickup(isGold);
+            }
+            if (node.charges <= 0) {
+              this.spawnRing(node.x, node.y, node.radius + 14, isGold ? '#f59e0b' : '#cbd5e1');
+              for (let li = this.lanes.length - 1; li >= 0; li--) {
+                if (this.lanes[li].toKind === 'node' && this.lanes[li].toId === node.id) {
+                  this.lanes.splice(li, 1);
+                }
+              }
+            }
+          }
+          // Turn around and march back to the origin tower!
+          const homeId = u.fromId;
+          u.fromId = u.toId;
+          u.toId = homeId;
+          u.toKind = 'tower';
+          u.returning = true;
+          u.t = 0.05;
+          u.curveOffset = -u.curveOffset;
+          continue;
+        }
+
+        const targetTower = this.getTower(u.toId);
+        if (targetTower) {
+          this.resolveUnitArrival(u, targetTower);
+        }
         this.units.splice(i, 1);
       }
     }
@@ -1256,7 +1370,7 @@ export class TowerWarEngine {
     }
   }
 
-  private dispatchUnit(from: Tower, to: Tower, lane: Lane): UnitTier | null {
+  private dispatchUnit(from: Tower, to: LaneEndpoint, lane: Lane): UnitTier | null {
     const tier = from.pendingTier;
     const meta = UNIT_TIER_META[tier];
     const cost = meta.cost;
@@ -1282,6 +1396,9 @@ export class TowerWarEngine {
       fromId: from.id,
       toId: to.id,
       laneId: lane.id,
+      toKind: lane.toKind,
+      carrying: null,
+      returning: false,
       tier,
       cost,
       t: Math.min(0.2, (from.radius * 0.7) / Math.max(60, len)),
@@ -1312,6 +1429,37 @@ export class TowerWarEngine {
   private resolveUnitArrival(u: Unit, target: Tower) {
     const pal = getFactionPalette(u.faction);
     if (target.faction === u.faction) {
+      if (u.carrying) {
+        const isGold = u.carrying === 'gold';
+        const srcNode = this.getNode(u.fromId);
+        const bonus = srcNode ? srcNode.bonus : isGold ? 8 : 4;
+        const softMax = getTowerMaxTroops(target.type, target.level) + 28;
+        target.troops = Math.min(softMax, target.troops + u.cost + bonus);
+        target.squash = Math.max(target.squash, 0.14);
+
+        const lootColor = isGold ? '#fbbf24' : '#cbd5e1';
+        this.spawnRing(target.x, target.y, target.radius + 14, lootColor);
+        this.spawnBurst(u.x, u.y, isGold ? '#fde047' : '#e2e8f0', isGold ? 12 : 9, 'triangle');
+        this.spawnPop(
+          target.x,
+          target.y - target.radius - 14,
+          `+${bonus}`,
+          isGold ? '#b45309' : '#475569',
+          isGold ? 1.15 : 1.0
+        );
+
+        if (this.mode === 'PLAYING') {
+          soundEngine.playLootDeposit(isGold);
+          if (u.faction === 'player') {
+            const campaignGold = isGold ? 18 : 8;
+            this.save = { ...this.save, gold: this.save.gold + campaignGold };
+            this.persistCallback(this.save);
+          }
+        }
+        this.emitSnapshot();
+        return;
+      }
+
       // Friendly reinforcement restores exact troop cost (prevents free-troop inflation)
       const softMax = getTowerMaxTroops(target.type, target.level) + 18;
       target.troops = Math.min(softMax, target.troops + u.cost);
@@ -1520,13 +1668,16 @@ export class TowerWarEngine {
     const others = this.towers.filter((t) => t.id !== candidate.id);
     if (others.length === 0) return;
 
-    let bestTarget: Tower | null = null;
+    let bestTargetId: string | null = null;
+    let bestTargetKind: 'tower' | 'node' = 'tower';
     let bestScore = -Infinity;
 
     for (const target of others) {
       if (this.isLaneBlocked(candidate, target)) continue;
       const dist = Math.hypot(target.x - candidate.x, target.y - candidate.y);
-      const alreadyLinked = this.lanes.some((l) => l.fromId === candidate.id && l.toId === target.id);
+      const alreadyLinked = this.lanes.some(
+        (l) => l.toKind === 'tower' && l.fromId === candidate.id && l.toId === target.id
+      );
       if (alreadyLinked && Math.random() > 0.15) continue;
 
       let score = -dist * 0.28;
@@ -1553,13 +1704,33 @@ export class TowerWarEngine {
 
       if (score > bestScore) {
         bestScore = score;
-        bestTarget = target;
+        bestTargetId = target.id;
+        bestTargetKind = 'tower';
       }
     }
 
-    if (bestTarget && bestScore > -18) {
+    // Evaluate active, unblocked Gold & Silver resource caches so AI races for loot
+    for (const node of this.nodes) {
+      if (node.charges <= 0) continue;
+      if (this.isLaneBlocked(candidate, node)) continue;
+      const alreadyLinked = this.lanes.some(
+        (l) => l.toKind === 'node' && l.fromId === candidate.id && l.toId === node.id
+      );
+      if (alreadyLinked && Math.random() > 0.18) continue;
+
+      const dist = Math.hypot(node.x - candidate.x, node.y - candidate.y);
+      const baseValue = node.kind === 'gold' ? 148 : 118;
+      const score = baseValue - dist * 0.28;
+      if (score > bestScore) {
+        bestScore = score;
+        bestTargetId = node.id;
+        bestTargetKind = 'node';
+      }
+    }
+
+    if (bestTargetId && bestScore > -18) {
       candidate.aiWindup = 1.0; // visible telegraph pulse before launch
-      this.createLane(candidate.id, bestTarget.id, faction, false);
+      this.createLane(candidate.id, bestTargetId, faction, false, bestTargetKind);
     }
   }
 
@@ -1774,7 +1945,10 @@ export class TowerWarEngine {
     // 6. Units marching along lanes
     this.renderUnits(g);
 
-    // 7. Towers (architectural keeps, bastions, factories, emblems, counts)
+    // 7. Gold & Silver resource caches
+    this.renderNodes(g);
+
+    // 8. Towers (architectural keeps, bastions, factories, emblems, counts)
     this.renderTowers(g);
 
     // 8. Artillery projectiles in flight (arcing shells + ground shadow)
@@ -1852,8 +2026,8 @@ export class TowerWarEngine {
 
   private renderLanes(g: CanvasRenderingContext2D) {
     for (const lane of this.lanes) {
-      const from = this.getTower(lane.fromId);
-      const to = this.getTower(lane.toId);
+      const from = this.getEndpoint(lane.fromId, 'tower');
+      const to = this.getEndpoint(lane.toId, lane.toKind);
       if (!from || !to) continue;
       const pal = getFactionPalette(lane.faction);
       const mid = this.evalLanePoint(from, to, lane.curveOffset, 0.5);
@@ -1913,9 +2087,11 @@ export class TowerWarEngine {
   private renderDragPreview(g: CanvasRenderingContext2D) {
     if (!this.pointerDown || this.dragMode !== 'connect' || this.dragSources.length === 0) return;
 
-    const target = this.findTowerAt(this.pointerWorldX, this.pointerWorldY, 22);
+    const target = this.findTargetAt(this.pointerWorldX, this.pointerWorldY, 22);
     const snapX = target ? target.x : this.pointerWorldX;
     const snapY = target ? target.y : this.pointerWorldY;
+    const targetTower = target && target.kind === 'tower' ? this.getTower(target.id) : null;
+    const targetNode = target && target.kind === 'node' ? this.getNode(target.id) : null;
 
     // Magnetic target highlight halo (turns red if all dragged lanes are blocked)
     if (target && !this.dragSources.includes(target.id)) {
@@ -1924,9 +2100,18 @@ export class TowerWarEngine {
         const src = this.getTower(srcId);
         return src ? this.isLaneBlocked(src, target) : true;
       });
-      const isReinforce = target.faction === 'player';
+      const isReinforce = targetTower?.faction === 'player';
+      const haloColor = allBlocked
+        ? '#dc2626'
+        : targetNode
+          ? targetNode.kind === 'gold'
+            ? '#f59e0b'
+            : '#64748b'
+          : isReinforce
+            ? '#2563eb'
+            : '#f59e0b';
       g.save();
-      g.strokeStyle = allBlocked ? '#dc2626' : isReinforce ? '#2563eb' : '#f59e0b';
+      g.strokeStyle = haloColor;
       g.lineWidth = 3.5;
       g.beginPath();
       g.arc(target.x, target.y, target.radius + 11 + Math.sin(this.totalTime * 10) * 2.5, 0, Math.PI * 2);
@@ -1958,9 +2143,13 @@ export class TowerWarEngine {
       g.save();
       const arrowColor = isBlocked
         ? '#dc2626'
-        : target?.faction === 'player'
-          ? '#2563eb'
-          : '#1d4ed8';
+        : targetNode
+          ? targetNode.kind === 'gold'
+            ? '#d97706'
+            : '#475569'
+          : targetTower?.faction === 'player'
+            ? '#2563eb'
+            : '#1d4ed8';
       g.strokeStyle = arrowColor;
       g.globalAlpha = isBlocked ? 0.72 : 1;
       g.lineWidth = 5;
@@ -2258,6 +2447,178 @@ export class TowerWarEngine {
         g.fillStyle = pal.light;
         this.roundRect(g, bx, by, bw * ratio, bh, 1.5);
         g.fill();
+      }
+
+      // Carried gold/silver ingot icon hovering crisply above returning units
+      if (u.carrying) {
+        const isGold = u.carrying === 'gold';
+        const cy = -size * 0.92 - bob - (u.maxHp > 1 && u.hp < u.maxHp ? 14 : 7);
+        g.save();
+        g.translate(0, cy);
+        g.fillStyle = isGold ? '#f59e0b' : '#94a3b8';
+        g.strokeStyle = '#0f172a';
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(-6, 3.5);
+        g.lineTo(-4.2, -3.5);
+        g.lineTo(4.2, -3.5);
+        g.lineTo(6, 3.5);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.fillStyle = isGold ? '#fef08a' : '#f8fafc';
+        g.beginPath();
+        g.moveTo(-3.4, -2);
+        g.lineTo(3.4, -2);
+        g.lineTo(2.4, 0.5);
+        g.lineTo(-2.4, 0.5);
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
+
+      g.restore();
+    }
+  }
+
+  private renderNodes(g: CanvasRenderingContext2D) {
+    const tr = TRANSLATIONS[this.save.language];
+    for (const n of this.nodes) {
+      if (n.charges <= 0) continue;
+      const isGold = n.kind === 'gold';
+      const isHovered = n.id === this.hoverNodeId && this.mode === 'PLAYING';
+      const pulse = 0.5 + 0.5 * Math.sin(this.totalTime * 3.2 + n.pulsePhase);
+      const r = n.radius;
+
+      g.save();
+      g.translate(n.x, n.y);
+
+      // Soft pulsing ambient halo signaling collectible treasure
+      g.fillStyle = isGold ? '#f59e0b' : '#94a3b8';
+      g.globalAlpha = 0.16 + pulse * 0.1 + n.hitFlash * 0.25;
+      g.beginPath();
+      g.arc(0, 1, r + 11 + pulse * 4, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+
+      if (isHovered) {
+        g.strokeStyle = isGold ? '#d97706' : '#475569';
+        g.lineWidth = 2.6;
+        g.beginPath();
+        g.arc(0, 0, r + 9, 0, Math.PI * 2);
+        g.stroke();
+      }
+
+      // Ground pedestal disc & subtle shadow
+      g.fillStyle = 'rgba(15, 23, 42, 0.18)';
+      g.beginPath();
+      g.ellipse(0, 6, r + 1, r * 0.88, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = isGold ? '#fef3c7' : '#f1f5f9';
+      g.strokeStyle = isGold ? '#d97706' : '#64748b';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+
+      // Inner bright bevel ring
+      g.strokeStyle = isGold ? 'rgba(255, 251, 235, 0.9)' : 'rgba(255, 255, 255, 0.9)';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.arc(0, 0, r - 4, 0, Math.PI * 2);
+      g.stroke();
+
+      // Pyramid of 3 stacked metallic ingots
+      const drawIngot = (ix: number, iy: number, scale = 1) => {
+        const w = 13.5 * scale;
+        const h = 7.2 * scale;
+        g.save();
+        g.translate(ix, iy);
+        // Side/front face
+        g.fillStyle = n.hitFlash > 0.35 ? '#ffffff' : isGold ? '#d97706' : '#64748b';
+        g.strokeStyle = isGold ? '#78350f' : '#334155';
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.moveTo(-w * 0.56, h * 0.48);
+        g.lineTo(-w * 0.38, -h * 0.48);
+        g.lineTo(w * 0.38, -h * 0.48);
+        g.lineTo(w * 0.56, h * 0.48);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        // Specular top facet
+        g.fillStyle = n.hitFlash > 0.35 ? '#ffffff' : isGold ? '#fde047' : '#e2e8f0';
+        g.beginPath();
+        g.moveTo(-w * 0.36, -h * 0.38);
+        g.lineTo(w * 0.36, -h * 0.38);
+        g.lineTo(w * 0.25, h * 0.04);
+        g.lineTo(-w * 0.25, h * 0.04);
+        g.closePath();
+        g.fill();
+        // Bright highlight bar
+        g.fillStyle = 'rgba(255,255,255,0.75)';
+        g.fillRect(-w * 0.22, -h * 0.28, w * 0.44, 1.4);
+        g.restore();
+      };
+
+      drawIngot(-7.5, 5.5, 1.0);
+      drawIngot(7.5, 5.5, 1.0);
+      drawIngot(0, -3.2, 1.02);
+
+      // Subtle animated 4-point sparkle twinkle
+      const sp = Math.max(0, Math.sin(this.totalTime * 4.2 + n.pulsePhase));
+      if (sp > 0.35) {
+        g.save();
+        g.translate(8.5, -10.5);
+        g.scale(sp, sp);
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.moveTo(0, -6);
+        g.lineTo(1.5, -1.5);
+        g.lineTo(6, 0);
+        g.lineTo(1.5, 1.5);
+        g.lineTo(0, 6);
+        g.lineTo(-1.5, 1.5);
+        g.lineTo(-6, 0);
+        g.lineTo(-1.5, -1.5);
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
+
+      // Remaining charges badge (top-right corner)
+      g.fillStyle = '#0f172a';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.9;
+      g.beginPath();
+      g.arc(r * 0.72, -r * 0.7, 10.5, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = isGold ? '#fbbf24' : '#e2e8f0';
+      g.font = '800 11.5px "Outfit", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(n.charges), r * 0.72, -r * 0.7 + 0.5);
+
+      // Crisp owner-neutral label underneath during gameplay
+      if (this.mode === 'PLAYING' || this.mode === 'PAUSED') {
+        const label = isGold ? tr.resourceGold : tr.resourceSilver;
+        const labelY = r + 15;
+        g.font = '800 9.5px "Outfit", sans-serif';
+        const tw = g.measureText(label).width;
+        const padH = 6.5;
+        g.fillStyle = isGold ? '#b45309' : '#475569';
+        g.strokeStyle = 'rgba(255,255,255,0.85)';
+        g.lineWidth = 1.3;
+        this.roundRect(g, -tw / 2 - padH, labelY - 7, tw + padH * 2, 14, 4);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(label, 0, labelY + 0.4);
       }
 
       g.restore();
@@ -2798,6 +3159,24 @@ export class TowerWarEngine {
     return this.towers.find((t) => t.id === id);
   }
 
+  private getNode(id: string): ResourceNode | undefined {
+    return this.nodes.find((n) => n.id === id);
+  }
+
+  private getEndpoint(id: string, kind?: 'tower' | 'node'): LaneEndpoint | undefined {
+    if (kind === 'node') {
+      const n = this.getNode(id);
+      return n ? { id: n.id, x: n.x, y: n.y, radius: n.radius, kind: 'node' } : undefined;
+    }
+    const t = this.getTower(id);
+    if (t) return { id: t.id, x: t.x, y: t.y, radius: t.radius, kind: 'tower' };
+    if (!kind) {
+      const n = this.getNode(id);
+      if (n) return { id: n.id, x: n.x, y: n.y, radius: n.radius, kind: 'node' };
+    }
+    return undefined;
+  }
+
   private findTowerAt(x: number, y: number, extraPad = 0): Tower | null {
     for (let i = this.towers.length - 1; i >= 0; i--) {
       const t = this.towers[i];
@@ -2805,6 +3184,25 @@ export class TowerWarEngine {
         return t;
       }
     }
+    return null;
+  }
+
+  private findNodeAt(x: number, y: number, extraPad = 0): ResourceNode | null {
+    for (let i = this.nodes.length - 1; i >= 0; i--) {
+      const n = this.nodes[i];
+      if (n.charges <= 0) continue;
+      if (Math.hypot(x - n.x, y - n.y) <= n.radius + extraPad) {
+        return n;
+      }
+    }
+    return null;
+  }
+
+  private findTargetAt(x: number, y: number, extraPad = 0): LaneEndpoint | null {
+    const t = this.findTowerAt(x, y, extraPad);
+    if (t) return { id: t.id, x: t.x, y: t.y, radius: t.radius, kind: 'tower' };
+    const n = this.findNodeAt(x, y, extraPad);
+    if (n) return { id: n.id, x: n.x, y: n.y, radius: n.radius, kind: 'node' };
     return null;
   }
 
@@ -2822,7 +3220,12 @@ export class TowerWarEngine {
     return best;
   }
 
-  private evalLanePoint(from: Tower, to: Tower, curveOffset: number, t: number) {
+  private evalLanePoint(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    curveOffset: number,
+    t: number
+  ) {
     const mx = (from.x + to.x) * 0.5;
     const my = (from.y + to.y) * 0.5;
     const dx = to.x - from.x;
@@ -2838,7 +3241,11 @@ export class TowerWarEngine {
     };
   }
 
-  private approxLaneLength(from: Tower, to: Tower, curveOffset: number): number {
+  private approxLaneLength(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    curveOffset: number
+  ): number {
     const base = Math.hypot(to.x - from.x, to.y - from.y);
     return base + Math.abs(curveOffset) * 0.6;
   }

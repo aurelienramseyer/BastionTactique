@@ -125,6 +125,10 @@ export const LEVELS: LevelDef[] = [
       { id: 'e1', x: 835, y: 215, faction: 'enemyA', type: 'normal', level: 1, troops: 12 },
       { id: 'e2', x: 790, y: 420, faction: 'enemyA', type: 'normal', level: 1, troops: 10 },
     ],
+    nodes: [
+      { id: 'r1', x: 315, y: 130, kind: 'silver', charges: 4, bonus: 4 },
+      { id: 'r2', x: 685, y: 475, kind: 'silver', charges: 4, bonus: 4 },
+    ],
     decor: [
       { kind: 'tree', x: 92, y: 115, scale: 1.0, rot: 0.1 },
       { kind: 'tree', x: 100, y: 505, scale: 0.95, rot: 1.2 },
@@ -161,6 +165,10 @@ export const LEVELS: LevelDef[] = [
       { id: 'n7', x: 685, y: 445, faction: 'neutral', type: 'normal', level: 1, troops: 7 },
       { id: 'e1', x: 835, y: 305, faction: 'enemyA', type: 'normal', level: 2, troops: 18 },
     ],
+    nodes: [
+      { id: 'r1', x: 330, y: 305, kind: 'gold', charges: 3, bonus: 8 },
+      { id: 'r2', x: 670, y: 305, kind: 'gold', charges: 3, bonus: 8 },
+    ],
     decor: [
       { kind: 'monolith', x: 240, y: 95, scale: 0.9, rot: 0.1 },
       { kind: 'tree', x: 110, y: 495, scale: 1.0, rot: 0.7 },
@@ -194,6 +202,11 @@ export const LEVELS: LevelDef[] = [
       { id: 'e1', x: 245, y: 155, faction: 'enemyB', type: 'normal', level: 1, troops: 14 },
       { id: 'e2', x: 815, y: 445, faction: 'enemyA', type: 'normal', level: 2, troops: 16 },
       { id: 'e3', x: 755, y: 155, faction: 'enemyA', type: 'normal', level: 1, troops: 10 },
+    ],
+    nodes: [
+      { id: 'r1', x: 355, y: 145, kind: 'silver', charges: 4, bonus: 4 },
+      { id: 'r2', x: 645, y: 145, kind: 'silver', charges: 4, bonus: 4 },
+      { id: 'r3', x: 500, y: 372, kind: 'gold', charges: 3, bonus: 8 },
     ],
     decor: [
       { kind: 'tree', x: 95, y: 280, scale: 1.05, rot: 0.2 },
@@ -238,6 +251,11 @@ export const LEVELS: LevelDef[] = [
       { id: 'e2', x: 845, y: 215, faction: 'enemyA', type: 'normal', level: 1, troops: 12 },
       { id: 'e3', x: 845, y: 385, faction: 'enemyA', type: 'normal', level: 1, troops: 12 },
     ],
+    nodes: [
+      { id: 'r1', x: 285, y: 135, kind: 'silver', charges: 4, bonus: 4 },
+      { id: 'r2', x: 565, y: 135, kind: 'gold', charges: 3, bonus: 8 },
+      { id: 'r3', x: 565, y: 465, kind: 'silver', charges: 4, bonus: 4 },
+    ],
     decor: [
       { kind: 'monolith', x: 500, y: 80, scale: 0.8, rot: 0 },
       { kind: 'monolith', x: 500, y: 525, scale: 0.8, rot: 0.2 },
@@ -281,6 +299,11 @@ export const LEVELS: LevelDef[] = [
       { id: 'e2', x: 845, y: 295, faction: 'enemyA', type: 'normal', level: 2, troops: 19 },
       { id: 'e3', x: 845, y: 140, faction: 'enemyA', type: 'normal', level: 1, troops: 12 },
     ],
+    nodes: [
+      { id: 'r1', x: 380, y: 125, kind: 'silver', charges: 4, bonus: 4 },
+      { id: 'r2', x: 205, y: 465, kind: 'gold', charges: 3, bonus: 8 },
+      { id: 'r3', x: 620, y: 470, kind: 'gold', charges: 3, bonus: 8 },
+    ],
     decor: [
       { kind: 'tree', x: 100, y: 120, scale: 0.95, rot: 0.5 },
       { kind: 'tree', x: 105, y: 485, scale: 1.05, rot: 1.3 },
@@ -323,6 +346,10 @@ export const LEVELS: LevelDef[] = [
       { id: 'e2', x: 745, y: 485, faction: 'enemyB', type: 'normal', level: 2, troops: 16 },
       { id: 'e3', x: 860, y: 215, faction: 'enemyA', type: 'fortress', level: 1, troops: 16 },
       { id: 'e4', x: 860, y: 390, faction: 'enemyA', type: 'normal', level: 2, troops: 18 },
+    ],
+    nodes: [
+      { id: 'r1', x: 365, y: 465, kind: 'gold', charges: 3, bonus: 8 },
+      { id: 'r2', x: 635, y: 135, kind: 'gold', charges: 3, bonus: 8 },
     ],
     decor: [
       { kind: 'monolith', x: 105, y: 130, scale: 0.85, rot: 0.2 },
@@ -369,6 +396,12 @@ export const LEVELS: LevelDef[] = [
       { id: 'e4', x: 865, y: 215, faction: 'enemyA', type: 'fortress', level: 2, troops: 22 },
       { id: 'e5', x: 865, y: 385, faction: 'enemyA', type: 'normal', level: 2, troops: 20 },
     ],
+    nodes: [
+      { id: 'r1', x: 400, y: 215, kind: 'silver', charges: 4, bonus: 4 },
+      { id: 'r2', x: 400, y: 385, kind: 'gold', charges: 3, bonus: 8 },
+      { id: 'r3', x: 600, y: 215, kind: 'gold', charges: 3, bonus: 8 },
+      { id: 'r4', x: 600, y: 385, kind: 'silver', charges: 4, bonus: 4 },
+    ],
     decor: [
       { kind: 'tree', x: 75, y: 95, scale: 0.9, rot: 0.4 },
       { kind: 'tree', x: 80, y: 505, scale: 0.95, rot: 1.1 },
@@ -410,6 +443,10 @@ export const TITLE_DIORAMA_LEVEL: LevelDef = {
     { id: 't4', x: 870, y: 185, faction: 'enemyA', type: 'normal', level: 3, troops: 24 },
     { id: 't5', x: 880, y: 425, faction: 'enemyA', type: 'fortress', level: 2, troops: 20 },
     { id: 't6', x: 690, y: 455, faction: 'enemyB', type: 'normal', level: 2, troops: 18 },
+  ],
+  nodes: [
+    { id: 'r1', x: 760, y: 120, kind: 'gold', charges: 3, bonus: 8 },
+    { id: 'r2', x: 625, y: 375, kind: 'silver', charges: 4, bonus: 4 },
   ],
   decor: [
     { kind: 'tree', x: 475, y: 115, scale: 1.1, rot: 0.2 },
