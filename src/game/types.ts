@@ -1,3 +1,5 @@
+import { Language } from './i18n';
+
 export type GameMode = 'TITLE' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'DEFEAT';
 
 export type Faction = 'player' | 'enemyA' | 'enemyB' | 'neutral';
@@ -20,6 +22,7 @@ export interface SaveData {
   gold: number;
   upgrades: UpgradeState;
   muted: boolean;
+  language: Language;
 }
 
 export interface ThemePalette {
@@ -112,6 +115,8 @@ export interface Tower {
   radius: number;
   // Simulation timers & animation state
   spawnAccum: number;
+  buildReserve: number; // newly built units waiting to deploy along outgoing lanes
+  pendingTier: UnitTier; // next scheduled unit tier being built
   dispatchCooldown: number;
   turretAngle: number;
   turretCooldown: number;
@@ -304,6 +309,7 @@ export interface HudSnapshot {
   starsByLevel: Record<number, number>;
   bestTimeByLevel: Record<number, number>;
   muted: boolean;
+  language: Language;
   upgradeableCount: number;
   selectedTowerId: string | null;
   selectedTowerCanUpgrade: boolean;

@@ -1,3 +1,4 @@
+import { detectDefaultLanguage, isLanguage } from './i18n';
 import { SaveData, UpgradeState } from './types';
 
 const STORAGE_KEY = 'bastion_tactique_save_v1';
@@ -17,6 +18,7 @@ export function getDefaultSave(): SaveData {
     gold: 60, // Enough for an inviting early upgrade after level 1 or right away
     upgrades: { ...DEFAULT_UPGRADES },
     muted: false,
+    language: detectDefaultLanguage(),
   };
 }
 
@@ -38,6 +40,7 @@ export function loadSave(): SaveData {
         artillery: clampLvl(parsed.upgrades?.artillery),
       },
       muted: Boolean(parsed.muted),
+      language: isLanguage(parsed.language) ? parsed.language : detectDefaultLanguage(),
     };
   } catch {
     return getDefaultSave();

@@ -1,4 +1,5 @@
 import { soundEngine } from './audio';
+import { Language, TRANSLATIONS } from './i18n';
 import { LEVELS, TITLE_DIORAMA_LEVEL } from './levels';
 import {
   Faction,
@@ -237,6 +238,13 @@ export class TowerWarEngine {
     this.emitSnapshot();
   }
 
+  setLanguage(lang: Language) {
+    if (this.save.language === lang) return;
+    this.save = { ...this.save, language: lang };
+    this.persistCallback(this.save);
+    this.emitSnapshot();
+  }
+
   buyPermanentUpgrade(key: UpgradeKey): boolean {
     soundEngine.unlock();
     const cur = this.save.upgrades[key];
@@ -302,6 +310,8 @@ export class TowerWarEngine {
       troops: td.troops,
       radius: this.computeTowerRadius(td.type, td.level),
       spawnAccum: Math.random() * 0.35,
+      buildReserve: 0,
+      pendingTier: 1,
       dispatchCooldown: 0,
       turretAngle: td.faction === 'player' ? 0 : Math.PI,
       turretCooldown: 0.6 + Math.random() * 0.4,
@@ -765,7 +775,7 @@ export class TowerWarEngine {
           this.spawnRing(target.x, target.y, target.radius + 8, isReinforce ? '#60a5fa' : '#f59e0b');
         } else if (blocked > 0) {
           soundEngine.playDenied();
-          this.spawnPop(target.x, target.y - target.radius - 12, 'Bloqué', '#dc2626', 0.95);
+          this.spawnPop(target.x, target.y - target.radius - 12, TRANSLATIONS[this.save.language].popBlocked, '#dc2626', 0.95);
         }
       }
     }
@@ -830,6 +840,7 @@ export class TowerWarEngine {
     t.troops -= cost;
     t.level = (t.level + 1) as 2 | 3;
     t.radius = this.computeTowerRadius(t.type, t.level);
+    t.pendingTier = this.getScheduledUnitTier(t, (this.unitDispatchCounter[t.id] ?? 0) + 1);
     t.upgradeFlash = 1.0;
     t.squash = -0.28; // springy upward stretch pop!
 
@@ -837,7 +848,7 @@ export class TowerWarEngine {
     this.spawnRing(t.x, t.y, t.radius + 16, '#f59e0b');
     this.spawnRing(t.x, t.y, t.radius + 26, pal.light);
     this.spawnBurst(t.x, t.y, '#fbbf24', 18, 'triangle');
-    this.spawnPop(t.x, t.y - t.radius - 10, `Niv. ${t.level}`, '#b45309', 1.15);
+    this.spawnPop(t.x, t.y - t.radius - 10, TRANSLATIONS[this.save.language].lvlShort(t.level), '#b45309', 1.15);
 
     if (t.faction === 'player' && this.mode === 'PLAYING') {
       soundEngine.playUpgrade();
@@ -904,7 +915,7 @@ export class TowerWarEngine {
     const existing = this.lanes.find((l) => l.fromId === fromId && l.toId === toId);
     if (existing) {
       existing.flash = 1.0;
-      if (immediateBurst && from.troops >= 2) {
+      if (immediateBurst) {
         this.dispatchUnit(from, to, existing);
       }
       return true;
@@ -936,9 +947,11 @@ export class TowerWarEngine {
     };
     this.lanes.push(lane);
 
-    if (immediateBurst && Math.floor(from.troops) >= 2) {
-      this.dispatchUnit(from, to, lane);
-      lane.dispatchTimer = this.getDispatchInterval(from);
+    if (immediateBurst) {
+      const sentTier = this.dispatchUnit(from, to, lane);
+      if (sentTier !== null) {
+        lane.dispatchTimer = this.getDispatchInterval(from);
+      }
     }
     return true;
   }
@@ -956,9 +969,9 @@ export class TowerWarEngine {
 
   private getTowerProductionRate(t: Tower): number {
     if (t.faction === 'neutral') return 0;
-    let base = 0.72 + (t.level - 1) * 0.42; // troops/sec
+    let base = 0.92 + (t.level - 1) * 0.46; // troops/sec built
     if (t.type === 'factory') base *= 1.42;
-    if (t.type === 'fortress') base *= 0.8;
+    if (t.type === 'fortress') base *= 0.85;
 
     if (t.faction === 'player') {
       base *= 1 + (this.save.upgrades.production - 1) * 0.1;
@@ -998,37 +1011,30 @@ export class TowerWarEngine {
     return spd;
   }
 
-  private selectUnitTier(from: Tower, count: number): UnitTier {
-    const avail = Math.floor(from.troops) - 1;
-    if (avail <= 0) return 1;
-
+  private getScheduledUnitTier(from: Tower, count: number): UnitTier {
     if (from.level === 3) {
       const heavyTankEvery = from.type === 'fortress' ? 4 : 6;
-      if (count % heavyTankEvery === 0 && avail >= UNIT_TIER_META[5].cost) return 5;
-      if (count % 3 === 0 && avail >= UNIT_TIER_META[4].cost) return 4;
-      if (count % 2 === 0 && avail >= UNIT_TIER_META[3].cost) return 3;
-      if (avail >= UNIT_TIER_META[2].cost) return 2;
-      return 1;
+      if (count % heavyTankEvery === 0) return 5;
+      if (count % 3 === 0) return 4;
+      if (count % 2 === 0) return 3;
+      return 2;
     }
 
     if (from.level === 2) {
-      if (
-        (from.type === 'fortress' ? count % 5 === 0 : count % 7 === 0 && from.troops >= 20) &&
-        avail >= UNIT_TIER_META[4].cost
-      ) {
+      if (from.type === 'fortress' ? count % 5 === 0 : count % 7 === 0) {
         return 4;
       }
       const carEvery = from.type === 'factory' ? 3 : 4;
-      if (count % carEvery === 0 && avail >= UNIT_TIER_META[3].cost) return 3;
-      if (count % 2 === 0 && avail >= UNIT_TIER_META[2].cost) return 2;
+      if (count % carEvery === 0) return 3;
+      if (count % 2 === 0) return 2;
       return 1;
     }
 
     // Level 1 towers deploy soldiers, armored soldiers, and scout cars from Rapide towers
-    if (from.type === 'factory' && count % 5 === 0 && avail >= UNIT_TIER_META[3].cost && from.troops >= 10) {
+    if (from.type === 'factory' && count % 5 === 0) {
       return 3;
     }
-    if (count % 4 === 0 && avail >= UNIT_TIER_META[2].cost && from.troops >= 6) {
+    if (count % 4 === 0) {
       return 2;
     }
     return 1;
@@ -1096,12 +1102,26 @@ export class TowerWarEngine {
 
       if (t.faction !== 'neutral') {
         const cap = getTowerMaxTroops(t.type, t.level);
-        if (t.troops < cap) {
-          const rate = this.getTowerProductionRate(t);
-          const beforeInt = Math.floor(t.troops);
-          t.troops = Math.min(cap, t.troops + rate * dt);
-          if (Math.floor(t.troops) > beforeInt) {
-            t.squash = Math.max(t.squash, 0.045);
+        const rate = this.getTowerProductionRate(t);
+        const hasOutgoing = this.lanes.some((l) => l.fromId === t.id);
+
+        if (hasOutgoing) {
+          // While dispatching, all new production feeds buildReserve — garrison troops never drop!
+          const maxReserve = Math.max(12, UNIT_TIER_META[t.pendingTier].cost + 2);
+          t.buildReserve = Math.min(maxReserve, t.buildReserve + rate * dt);
+        } else {
+          // When idle, fold any leftover built reserve into garrison and keep growing up to cap
+          if (t.buildReserve > 0) {
+            const fold = Math.min(t.buildReserve, Math.max(0, cap - t.troops));
+            t.troops += fold;
+            t.buildReserve = 0;
+          }
+          if (t.troops < cap) {
+            const beforeInt = Math.floor(t.troops);
+            t.troops = Math.min(cap, t.troops + rate * dt);
+            if (Math.floor(t.troops) > beforeInt) {
+              t.squash = Math.max(t.squash, 0.045);
+            }
           }
         }
       }
@@ -1131,7 +1151,7 @@ export class TowerWarEngine {
       }
     }
 
-    // 2. Update lanes & dispatch squads
+    // 2. Update lanes & dispatch newly constructed units (never draining garrison!)
     for (let i = this.lanes.length - 1; i >= 0; i--) {
       const lane = this.lanes[i];
       const from = this.getTower(lane.fromId);
@@ -1143,15 +1163,13 @@ export class TowerWarEngine {
       lane.flash = Math.max(0, lane.flash - dt * 2.5);
       lane.dispatchTimer -= dt;
       if (lane.dispatchTimer <= 0) {
-        const minToSend = lane.faction === 'player' ? 2 : 3;
-        if (Math.floor(from.troops) >= minToSend) {
-          const sentTier = this.dispatchUnit(from, to, lane);
-          // space out dispatches when a tower has multiple lanes or deploys heavy vehicles
+        const sentTier = this.dispatchUnit(from, to, lane);
+        if (sentTier !== null) {
           const outCount = this.lanes.filter((l) => l.fromId === from.id).length;
-          const tierDelay = sentTier === 5 ? 0.52 : sentTier === 4 ? 0.34 : sentTier === 3 ? 0.14 : 0;
+          const tierDelay = sentTier === 5 ? 0.45 : sentTier === 4 ? 0.28 : sentTier === 3 ? 0.12 : 0;
           lane.dispatchTimer = this.getDispatchInterval(from) * (1 + (outCount - 1) * 0.25) + tierDelay;
         } else {
-          lane.dispatchTimer = 0.22;
+          lane.dispatchTimer = 0.08;
         }
       }
     }
@@ -1222,17 +1240,19 @@ export class TowerWarEngine {
     }
   }
 
-  private dispatchUnit(from: Tower, to: Tower, lane: Lane): UnitTier {
-    const serialKey = from.id;
-    const count = (this.unitDispatchCounter[serialKey] ?? 0) + 1;
-    this.unitDispatchCounter[serialKey] = count;
-
-    const tier = this.selectUnitTier(from, count);
+  private dispatchUnit(from: Tower, to: Tower, lane: Lane): UnitTier | null {
+    const tier = from.pendingTier;
     const meta = UNIT_TIER_META[tier];
     const cost = meta.cost;
-    if (from.troops < cost + 0.01) return 1;
 
-    from.troops -= cost;
+    // Strictly prevent sending more soldiers/tanks than what has actually been built!
+    if (from.buildReserve < cost) return null;
+
+    from.buildReserve -= cost;
+    const serialKey = from.id;
+    const nextCount = (this.unitDispatchCounter[serialKey] ?? 0) + 1;
+    this.unitDispatchCounter[serialKey] = nextCount;
+    from.pendingTier = this.getScheduledUnitTier(from, nextCount + 1);
     from.squash = Math.max(from.squash, tier >= 4 ? 0.16 : tier === 3 ? 0.12 : 0.075);
 
     const len = this.approxLaneLength(from, to, lane.curveOffset);
@@ -1308,17 +1328,19 @@ export class TowerWarEngine {
       target.hitFlash = 0;
       target.squash = 0;
       target.squashVel = 0;
+      target.buildReserve = 0;
+      target.pendingTier = 1;
       this.clearOutgoingLanes(target.id);
 
       if (this.mode === 'PLAYING') {
         if (u.faction === 'player') {
           this.capturesCount++;
           soundEngine.playCapture(true);
-          this.spawnPop(target.x, target.y - target.radius - 10, 'Conquise', '#1d4ed8', 1.12);
+          this.spawnPop(target.x, target.y - target.radius - 10, TRANSLATIONS[this.save.language].popCaptured, '#1d4ed8', 1.12);
         } else if (oldFaction === 'player') {
           this.lossesCount++;
           soundEngine.playCapture(false);
-          this.spawnPop(target.x, target.y - target.radius - 10, 'Perdue', '#b91c1c', 1.08);
+          this.spawnPop(target.x, target.y - target.radius - 10, TRANSLATIONS[this.save.language].popLost, '#b91c1c', 1.08);
         } else {
           soundEngine.playCapture(false);
         }
@@ -2427,6 +2449,19 @@ export class TowerWarEngine {
       g.strokeStyle = 'rgba(255,255,255,0.35)';
       g.lineWidth = 1.6;
       g.stroke();
+
+      // Subtle inner construction arc showing progress of the next unit being built
+      const hasOutgoing = this.lanes.some((l) => l.fromId === t.id);
+      if (hasOutgoing) {
+        const pendingCost = UNIT_TIER_META[t.pendingTier].cost;
+        const buildRatio = Math.min(1, t.buildReserve / Math.max(1, pendingCost));
+        g.strokeStyle = t.pendingTier >= 4 ? '#fde047' : 'rgba(255, 255, 255, 0.82)';
+        g.lineWidth = 2.6;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.arc(0, 0, r - 14.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * buildRatio);
+        g.stroke();
+      }
     }
 
     // Crisp faction emblem at crown (non-hue-only shape affordance)
@@ -2503,8 +2538,13 @@ export class TowerWarEngine {
 
     // Clear crisp tower-type nameplate directly under every tower — colored by OWNER!
     if (this.mode === 'PLAYING' || this.mode === 'PAUSED') {
+      const tr = TRANSLATIONS[this.save.language];
       const label =
-        t.type === 'fortress' ? 'BASTION' : t.type === 'factory' ? 'RAPIDE' : 'CASERNE';
+        t.type === 'fortress'
+          ? tr.towerCanvasBastion
+          : t.type === 'factory'
+            ? tr.towerCanvasFast
+            : tr.towerCanvasBarracks;
       const labelY = t.y + r + 20;
       g.save();
       g.font = '800 10.5px "Outfit", sans-serif';
@@ -2922,6 +2962,7 @@ export class TowerWarEngine {
       starsByLevel: { ...this.save.starsByLevel },
       bestTimeByLevel: { ...this.save.bestTimeByLevel },
       muted: this.save.muted,
+      language: this.save.language,
       upgradeableCount,
       selectedTowerId: selPlayer?.id ?? null,
       selectedTowerCanUpgrade: selPlayer ? this.canUpgradeTower(selPlayer) : false,

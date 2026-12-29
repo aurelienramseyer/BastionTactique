@@ -16,6 +16,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { Language, LANGUAGES, TRANSLATIONS } from '../game/i18n';
 import { LEVELS } from '../game/levels';
 import {
   getUpgradeCost,
@@ -34,6 +35,7 @@ interface GameHudProps {
   onReturnTitle: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
+  onSetLanguage: (lang: Language) => void;
   onBuyUpgrade: (key: UpgradeKey) => void;
   onUpgradeSelected: () => void;
 }
@@ -174,6 +176,37 @@ const UnitTierIcons: Record<UnitTier, React.FC<{ className?: string }>> = {
 
 const UNIT_TIERS: UnitTier[] = [1, 2, 3, 4, 5];
 
+const LanguageSwitcher: React.FC<{
+  value: Language;
+  ariaLabel: string;
+  onChange: (lang: Language) => void;
+}> = ({ value, ariaLabel, onChange }) => (
+  <div
+    role="group"
+    aria-label={ariaLabel}
+    className="inline-flex h-11 items-center rounded-xl border border-slate-300 bg-[#f8faf7] p-1 shadow-xs"
+  >
+    {LANGUAGES.map((code) => {
+      const active = value === code;
+      return (
+        <button
+          key={code}
+          type="button"
+          onClick={() => onChange(code)}
+          aria-pressed={active}
+          className={`h-full rounded-lg px-2.5 text-sm font-extrabold uppercase tracking-wide transition-colors ${
+            active
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-700 hover:bg-slate-200/70 hover:text-slate-950'
+          }`}
+        >
+          {code}
+        </button>
+      );
+    })}
+  </div>
+);
+
 export const GameHud: React.FC<GameHudProps> = ({
   snap,
   onStartLevel,
@@ -182,10 +215,13 @@ export const GameHud: React.FC<GameHudProps> = ({
   onReturnTitle,
   onTogglePause,
   onToggleMute,
+  onSetLanguage,
   onBuyUpgrade,
   onUpgradeSelected,
 }) => {
   const [panel, setPanel] = useState<OverlayPanel>('none');
+  const tr = TRANSLATIONS[snap.language];
+  const activeLevelName = tr.levelMeta[snap.levelId]?.name ?? snap.levelName;
 
   const closeAndStart = (lvlId: number) => {
     setPanel('none');
@@ -201,17 +237,22 @@ export const GameHud: React.FC<GameHudProps> = ({
   if (snap.mode === 'TITLE') {
     return (
       <div className="pointer-events-none fixed inset-0 flex flex-col justify-between p-6 md:p-10 lg:p-14">
-        {/* Top-right audio & gold controls */}
-        <div className="pointer-events-auto flex items-center justify-end gap-5">
+        {/* Top-right language, gold & audio controls */}
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-3.5">
+          <LanguageSwitcher
+            value={snap.language}
+            ariaLabel={tr.languageAria}
+            onChange={onSetLanguage}
+          />
           <div className="flex items-center gap-2 text-lg font-bold text-slate-900 tabular-nums">
             <Coins className="h-5 w-5 text-amber-600" />
-            <span>{snap.gold} Or</span>
+            <span>{tr.goldCount(snap.gold)}</span>
           </div>
           <button
             type="button"
             onClick={onToggleMute}
-            aria-label={snap.muted ? 'Activer le son' : 'Couper le son'}
-            className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-300 bg-[#f8faf7] text-slate-800 shadow-xs transition-colors hover:bg-white hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            aria-label={snap.muted ? tr.muteOnAria : tr.muteOffAria}
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-[#f8faf7] text-slate-800 shadow-xs transition-colors hover:bg-white hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             {snap.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
           </button>
@@ -224,7 +265,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               viewBox="0 0 340 104"
               className="h-auto w-[300px] sm:w-[370px] lg:w-[410px]"
               role="img"
-              aria-label="Bastion Tactique"
+              aria-label={`Bastion ${tr.brandSub}`}
             >
               {/* Stylized isometric bastion tower emblem */}
               <g transform="translate(2, 10) scale(1.1)">
@@ -262,13 +303,13 @@ export const GameHud: React.FC<GameHudProps> = ({
                   letterSpacing: '0.2em',
                 }}
               >
-                TACTIQUE
+                {tr.brandSub}
               </text>
             </svg>
           </div>
 
           <p className="mb-8 max-w-md text-lg font-medium leading-relaxed text-slate-800">
-            Tracez vos lignes d’assaut, coupez les renforts adverses et fortifiez vos tours pour conquérir chaque territoire.
+            {tr.titleTagline}
           </p>
 
           <div className="flex flex-wrap items-center gap-3.5">
@@ -278,7 +319,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               className="inline-flex h-14 items-center gap-3 whitespace-nowrap rounded-xl bg-blue-600 px-8 text-lg font-bold text-white shadow-sm transition-transform hover:bg-blue-700 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
               <Play className="h-5 w-5 fill-current" />
-              <span>{snap.unlockedLevel > 1 ? `Jouer · Niv. ${snap.unlockedLevel}` : 'Jouer'}</span>
+              <span>
+                {snap.unlockedLevel > 1
+                  ? tr.playLevelBtn(snap.unlockedLevel)
+                  : tr.playBtn}
+              </span>
             </button>
 
             <button
@@ -286,7 +331,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               onClick={() => setPanel('levels')}
               className="inline-flex h-14 items-center whitespace-nowrap rounded-xl border border-slate-300 bg-[#f8faf7] px-6 text-base font-bold text-slate-900 shadow-xs transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
-              Niveaux ({snap.unlockedLevel}/{snap.totalLevels})
+              {tr.levelsBtn(snap.unlockedLevel, snap.totalLevels)}
             </button>
 
             <button
@@ -294,7 +339,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               onClick={() => setPanel('upgrades')}
               className="inline-flex h-14 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-[#f8faf7] px-6 text-base font-bold text-slate-900 shadow-xs transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
-              <span>Défenses</span>
+              <span>{tr.defensesBtn}</span>
               {canAffordAnyUpgrade && (
                 <ArrowUp className="h-5 w-5 text-amber-600" aria-hidden="true" />
               )}
@@ -304,13 +349,13 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Larger flat control hint line */}
         <div className="pointer-events-none flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-slate-700">
-          <span>Glisser pour relier</span>
+          <span>{tr.controlsDrag}</span>
           <span aria-hidden="true">·</span>
-          <span>Trancher un lien pour couper</span>
+          <span>{tr.controlsSlice}</span>
           <span aria-hidden="true">·</span>
-          <span>Double-clic pour améliorer</span>
+          <span>{tr.controlsUpgrade}</span>
           <span aria-hidden="true">·</span>
-          <span>Entrée jouer</span>
+          <span>{tr.controlsEnter}</span>
         </div>
 
         {/* Sub-panels (Levels / Armory) */}
@@ -345,7 +390,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           <button
             type="button"
             onClick={onReturnTitle}
-            aria-label="Menu principal"
+            aria-label={tr.menuAria}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
           >
             <Home className="h-5 w-5" />
@@ -353,13 +398,13 @@ export const GameHud: React.FC<GameHudProps> = ({
           <span className="h-5 w-px bg-slate-300" aria-hidden="true" />
           <div className="flex items-center gap-2 whitespace-nowrap text-base sm:text-lg">
             <span className="font-display font-extrabold text-slate-900 tabular-nums">
-              Niv. {snap.levelId}
+              {tr.lvlShort(snap.levelId)}
             </span>
             <span className="hidden text-slate-400 sm:inline" aria-hidden="true">
               ·
             </span>
             <span className="hidden font-semibold text-slate-700 sm:inline">
-              {snap.levelName}
+              {activeLevelName}
             </span>
           </div>
         </div>
@@ -367,12 +412,12 @@ export const GameHud: React.FC<GameHudProps> = ({
         {/* Center: Larger Dominance Progress Bar with bold integer counts */}
         <div className="flex min-w-[140px] max-w-[380px] flex-1 flex-col items-center gap-1 px-1">
           <div className="flex w-full items-center justify-between text-xs font-bold tabular-nums sm:text-[15px]">
-            <span className="text-blue-700">Vous {snap.playerTroops}</span>
+            <span className="text-blue-700">{tr.youLabel(snap.playerTroops)}</span>
             <span className="hidden text-slate-600 sm:inline">
-              Tours {snap.playerTowers}/{snap.totalTowers}
+              {tr.towersLabel(snap.playerTowers, snap.totalTowers)}
             </span>
             <span className="text-red-700">
-              Rival {snap.enemyATroops + snap.enemyBTroops}
+              {tr.enemyLabel(snap.enemyATroops + snap.enemyBTroops)}
             </span>
           </div>
           <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-300/90 sm:h-3">
@@ -406,7 +451,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           <button
             type="button"
             onClick={onToggleMute}
-            aria-label={snap.muted ? 'Activer le son' : 'Couper le son'}
+            aria-label={snap.muted ? tr.muteOnAria : tr.muteOffAria}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
           >
             {snap.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
@@ -414,7 +459,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           <button
             type="button"
             onClick={onRestart}
-            aria-label="Recommencer le niveau"
+            aria-label={tr.restartAria}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
           >
             <RotateCcw className="h-5 w-5" />
@@ -422,7 +467,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           <button
             type="button"
             onClick={onTogglePause}
-            aria-label="Pause"
+            aria-label={tr.pauseAria}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
           >
             <Pause className="h-5 w-5" />
@@ -437,33 +482,33 @@ export const GameHud: React.FC<GameHudProps> = ({
           <div className="hidden items-center gap-4 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs md:flex">
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
               <TowerLegendIcons.caserne />
-              <span>Caserne</span>
+              <span>{tr.towerBarracks}</span>
             </span>
             <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
               <TowerLegendIcons.rapide />
               <span>
-                Rapide <span className="font-bold text-amber-700">+40%</span>
+                {tr.towerFast} <span className="font-bold text-amber-700">+40%</span>
               </span>
             </span>
             <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
               <TowerLegendIcons.bastion />
-              <span>Bastion canon</span>
+              <span>{tr.towerBastion}</span>
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => setPanel('units')}
-            aria-label="Voir les 5 niveaux d'unités"
+            aria-label={tr.unitsBtnAria}
             className="hidden items-center gap-1.5 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-3 py-1.5 text-sm font-bold text-slate-800 shadow-xs transition-colors hover:border-blue-500 hover:bg-white sm:inline-flex"
           >
             {UNIT_TIERS.map((tier) => {
               const Icon = UnitTierIcons[tier];
               return <Icon key={tier} className="h-6 w-6" />;
             })}
-            <span className="ml-1 text-xs font-extrabold text-slate-700">5 unités</span>
+            <span className="ml-1 text-xs font-extrabold text-slate-700">{tr.unitsBtn}</span>
           </button>
         </div>
 
@@ -483,13 +528,13 @@ export const GameHud: React.FC<GameHudProps> = ({
               <ArrowUp className="h-5 w-5" />
               <span>
                 {snap.selectedTowerLevel >= 3
-                  ? 'Tour Niv. Max'
-                  : `Améliorer Niv. ${snap.selectedTowerLevel + 1} · ${snap.selectedTowerCost} unités`}
+                  ? tr.towerMaxLevel
+                  : tr.upgradeTowerBtn(snap.selectedTowerLevel + 1, snap.selectedTowerCost)}
               </span>
             </button>
           ) : snap.levelId === 1 && snap.elapsedTime < 14 ? (
             <div className="rounded-xl border border-slate-300/80 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs">
-              Glissez d’une tour bleue vers une tour grise pour l’attaquer
+              {tr.level1Tip}
             </div>
           ) : null}
         </div>
@@ -499,11 +544,18 @@ export const GameHud: React.FC<GameHudProps> = ({
       {snap.mode === 'PAUSED' && (
         <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
           <div className="panel-enter w-full max-w-md rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
-            <div className="mb-1 text-sm font-semibold text-slate-600">
-              Niv. {snap.levelId} · {snap.levelName}
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <div className="text-sm font-semibold text-slate-600">
+                {tr.lvlShort(snap.levelId)} · {activeLevelName}
+              </div>
+              <LanguageSwitcher
+                value={snap.language}
+                ariaLabel={tr.languageAria}
+                onChange={onSetLanguage}
+              />
             </div>
             <h2 className="font-display mb-6 text-3xl font-extrabold text-slate-900">
-              Pause
+              {tr.pauseTitle}
             </h2>
             <div className="flex flex-col gap-3">
               <button
@@ -512,7 +564,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 className="inline-flex h-13 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-base font-bold text-white transition-colors hover:bg-blue-700"
               >
                 <Play className="h-5 w-5 fill-current" />
-                <span>Reprendre</span>
+                <span>{tr.resumeBtn}</span>
               </button>
               <button
                 type="button"
@@ -520,7 +572,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 className="inline-flex h-13 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
               >
                 <RotateCcw className="h-5 w-5" />
-                <span>Recommencer</span>
+                <span>{tr.restartBtn}</span>
               </button>
               <button
                 type="button"
@@ -528,7 +580,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 className="inline-flex h-13 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
               >
                 <Shield className="h-5 w-5 text-amber-600" />
-                <span>Défenses ({snap.gold} Or)</span>
+                <span>{tr.defensesWithGold(snap.gold)}</span>
               </button>
               <button
                 type="button"
@@ -536,7 +588,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-base font-medium text-slate-600 transition-colors hover:text-slate-900"
               >
                 <Home className="h-4.5 w-4.5" />
-                <span>Retour à l’accueil</span>
+                <span>{tr.returnTitleBtn}</span>
               </button>
             </div>
           </div>
@@ -560,10 +612,10 @@ export const GameHud: React.FC<GameHudProps> = ({
               ))}
             </div>
             <div className="mb-1 text-center text-sm font-bold text-blue-700">
-              Niveau {snap.levelId} conquis
+              {tr.levelConquered(snap.levelId)}
             </div>
             <h2 className="font-display mb-6 text-center text-4xl font-extrabold text-slate-900">
-              Victoire
+              {tr.victoryTitle}
             </h2>
 
             <div className="mb-7 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4 text-center">
@@ -571,19 +623,19 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <div className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">
                   {formatTime(snap.elapsedTime)}
                 </div>
-                <div className="text-sm font-medium text-slate-600">Temps</div>
+                <div className="text-sm font-medium text-slate-600">{tr.statTime}</div>
               </div>
               <div>
                 <div className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">
                   {snap.capturesCount}
                 </div>
-                <div className="text-sm font-medium text-slate-600">Conquêtes</div>
+                <div className="text-sm font-medium text-slate-600">{tr.statCaptures}</div>
               </div>
               <div>
                 <div className="font-display text-2xl font-extrabold text-amber-600 tabular-nums">
-                  +{snap.lastRewardGold} Or
+                  +{tr.goldCount(snap.lastRewardGold)}
                 </div>
-                <div className="text-sm font-medium text-slate-600">Récompense</div>
+                <div className="text-sm font-medium text-slate-600">{tr.statReward}</div>
               </div>
             </div>
 
@@ -595,7 +647,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-lg font-bold text-white transition-colors hover:bg-blue-700"
                 >
                   <Play className="h-5 w-5 fill-current" />
-                  <span>Niveau suivant ({snap.levelId + 1})</span>
+                  <span>{tr.nextLevelBtn(snap.levelId + 1)}</span>
                 </button>
               ) : (
                 <button
@@ -604,7 +656,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-lg font-bold text-white transition-colors hover:bg-blue-700"
                 >
                   <Home className="h-5 w-5" />
-                  <span>Campagne terminée · Accueil</span>
+                  <span>{tr.campaignCompleteBtn}</span>
                 </button>
               )}
               <div className="grid grid-cols-2 gap-3">
@@ -614,7 +666,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
                 >
                   <Coins className="h-4.5 w-4.5 text-amber-600" />
-                  <span>Défenses ({snap.gold})</span>
+                  <span>{tr.defensesBtn} ({snap.gold})</span>
                 </button>
                 <button
                   type="button"
@@ -622,7 +674,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
                 >
                   <RotateCcw className="h-4.5 w-4.5" />
-                  <span>Rejouer</span>
+                  <span>{tr.replayBtn}</span>
                 </button>
               </div>
             </div>
@@ -635,13 +687,13 @@ export const GameHud: React.FC<GameHudProps> = ({
         <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
           <div className="panel-enter w-full max-w-lg rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
             <div className="mb-1 text-center text-sm font-bold text-red-700">
-              Niv. {snap.levelId} · {snap.levelName}
+              {tr.lvlShort(snap.levelId)} · {activeLevelName}
             </div>
             <h2 className="font-display mb-3 text-center text-4xl font-extrabold text-slate-900">
-              Défaite
+              {tr.defeatTitle}
             </h2>
             <p className="mb-7 text-center text-base text-slate-700">
-              Renforcez vos défenses ou prenez les tours neutres plus rapidement pour couper l’élan rival.
+              {tr.defeatHint}
             </p>
             <div className="flex flex-col gap-3">
               <button
@@ -650,7 +702,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-lg font-bold text-white transition-colors hover:bg-blue-700"
               >
                 <RotateCcw className="h-5 w-5" />
-                <span>Rejouer</span>
+                <span>{tr.replayBtn}</span>
               </button>
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -659,7 +711,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
                 >
                   <Shield className="h-4.5 w-4.5 text-amber-600" />
-                  <span>Défenses</span>
+                  <span>{tr.defensesBtn}</span>
                 </button>
                 <button
                   type="button"
@@ -667,7 +719,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
                 >
                   <Home className="h-4.5 w-4.5" />
-                  <span>Accueil</span>
+                  <span>{tr.homeBtn}</span>
                 </button>
               </div>
             </div>
@@ -683,7 +735,9 @@ export const GameHud: React.FC<GameHudProps> = ({
           onBuy={onBuyUpgrade}
         />
       )}
-      {panel === 'units' && <UnitsGuideModal onClose={() => setPanel('none')} />}
+      {panel === 'units' && (
+        <UnitsGuideModal language={snap.language} onClose={() => setPanel('none')} />
+      )}
     </div>
   );
 };
@@ -694,22 +748,23 @@ const LevelSelectModal: React.FC<{
   onClose: () => void;
   onSelectLevel: (id: number) => void;
 }> = ({ snap, onClose, onSelectLevel }) => {
+  const tr = TRANSLATIONS[snap.language];
   return (
     <div className="fade-enter pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-slate-900/40 p-4">
       <div className="panel-enter w-full max-w-3xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h2 className="font-display text-3xl font-extrabold text-slate-900">
-              Choisir un niveau
+              {tr.chooseLevelTitle}
             </h2>
             <p className="text-base text-slate-600">
-              Progression sauvegardée · {snap.unlockedLevel}/{LEVELS.length} débloqués
+              {tr.chooseLevelSub(snap.unlockedLevel, LEVELS.length)}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={tr.closeAria}
             className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
           >
             <X className="h-5 w-5" />
@@ -721,6 +776,7 @@ const LevelSelectModal: React.FC<{
             const unlocked = lvl.id <= snap.unlockedLevel;
             const stars = snap.starsByLevel[lvl.id] ?? 0;
             const best = snap.bestTimeByLevel[lvl.id];
+            const lvlName = tr.levelMeta[lvl.id]?.name ?? lvl.name;
             return (
               <button
                 key={lvl.id}
@@ -755,10 +811,10 @@ const LevelSelectModal: React.FC<{
                   )}
                 </div>
                 <div className="text-base font-bold leading-snug text-slate-900">
-                  {lvl.name}
+                  {lvlName}
                 </div>
                 <div className="mt-1.5 text-sm font-medium text-slate-600 tabular-nums">
-                  {best !== undefined ? `Record ${formatTime(best)}` : `${lvl.goldReward} Or`}
+                  {best !== undefined ? tr.bestTime(formatTime(best)) : tr.goldCount(lvl.goldReward)}
                 </div>
               </button>
             );
@@ -775,27 +831,28 @@ const UpgradesModal: React.FC<{
   onClose: () => void;
   onBuy: (key: UpgradeKey) => void;
 }> = ({ snap, onClose, onBuy }) => {
+  const tr = TRANSLATIONS[snap.language];
   return (
     <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
       <div className="panel-enter w-full max-w-xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-3xl font-extrabold text-slate-900">
-              Amélioration des défenses
+              {tr.upgradesTitle}
             </h2>
             <p className="text-base text-slate-600">
-              Bonus permanents appliqués à tous les niveaux
+              {tr.upgradesSub}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 text-base font-bold text-amber-700 tabular-nums">
               <Coins className="h-5 w-5" />
-              <span>{snap.gold} Or</span>
+              <span>{tr.goldCount(snap.gold)}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fermer"
+              aria-label={tr.closeAria}
               className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
             >
               <X className="h-5 w-5" />
@@ -806,6 +863,7 @@ const UpgradesModal: React.FC<{
         <div className="divide-y divide-slate-200 border-y border-slate-200">
           {UPGRADE_KEYS.map((key) => {
             const meta = UPGRADE_META[key];
+            const textMeta = tr.upgradeMeta[key];
             const lvl = snap.upgrades[key];
             const cost = getUpgradeCost(key, lvl);
             const isMax = lvl >= meta.maxLevel;
@@ -820,12 +878,12 @@ const UpgradesModal: React.FC<{
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-                      <span>{meta.label}</span>
+                      <span>{textMeta.label}</span>
                       <span className="text-sm font-bold text-blue-700 tabular-nums">
                         {meta.effectLabel(lvl)}
                       </span>
                     </div>
-                    <div className="text-sm text-slate-600">{meta.shortDesc}</div>
+                    <div className="text-sm text-slate-600">{textMeta.shortDesc}</div>
                     <div className="mt-2.5 flex items-center gap-1.5">
                       {Array.from({ length: meta.maxLevel }).map((_, i) => (
                         <span
@@ -852,7 +910,7 @@ const UpgradesModal: React.FC<{
                   }`}
                 >
                   {isMax ? (
-                    <span>Max</span>
+                    <span>{tr.maxLabel}</span>
                   ) : (
                     <>
                       <Coins className="h-4 w-4" />
@@ -870,23 +928,27 @@ const UpgradesModal: React.FC<{
 };
 
 // --- 5 Unit Tiers Visual Guide Modal ---
-const UnitsGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const UnitsGuideModal: React.FC<{ language: Language; onClose: () => void }> = ({
+  language,
+  onClose,
+}) => {
+  const tr = TRANSLATIONS[language];
   return (
     <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
       <div className="panel-enter w-full max-w-xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-3xl font-extrabold text-slate-900">
-              Niveaux des unités
+              {tr.unitsTitle}
             </h2>
             <p className="text-base text-slate-600">
-              Améliorez vos tours pour déployer des unités plus puissantes
+              {tr.unitsSub}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={tr.closeAria}
             className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
           >
             <X className="h-5 w-5" />
@@ -896,6 +958,7 @@ const UnitsGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <div className="divide-y divide-slate-200 border-y border-slate-200">
           {UNIT_TIERS.map((tier) => {
             const info = UNIT_TIER_META[tier];
+            const labels = tr.unitNames[tier];
             const Icon = UnitTierIcons[tier];
             return (
               <div key={tier} className="flex items-center justify-between gap-4 py-3.5">
@@ -906,10 +969,10 @@ const UnitsGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                   <div>
                     <div className="flex items-center gap-2 text-base font-extrabold text-slate-900">
                       <span className="text-blue-700 tabular-nums">{tier}.</span>
-                      <span>{info.name}</span>
+                      <span>{labels.name}</span>
                     </div>
                     <div className="text-sm font-medium text-slate-600">
-                      {info.unlockHint}
+                      {labels.unlockHint}
                     </div>
                   </div>
                 </div>
@@ -917,15 +980,15 @@ const UnitsGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 <div className="flex items-center gap-4 text-right text-sm font-bold tabular-nums">
                   <div>
                     <div className="text-slate-900">{info.cost}</div>
-                    <div className="text-xs font-medium text-slate-500">Coût</div>
+                    <div className="text-xs font-medium text-slate-500">{tr.colCost}</div>
                   </div>
                   <div>
                     <div className="text-blue-700">{info.hp.toFixed(info.hp % 1 === 0 ? 0 : 1)}</div>
-                    <div className="text-xs font-medium text-slate-500">Force</div>
+                    <div className="text-xs font-medium text-slate-500">{tr.colPower}</div>
                   </div>
                   <div className="hidden sm:block">
                     <div className="text-amber-700">{info.speed}</div>
-                    <div className="text-xs font-medium text-slate-500">Vitesse</div>
+                    <div className="text-xs font-medium text-slate-500">{tr.colSpeed}</div>
                   </div>
                 </div>
               </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { TowerWarEngine } from './game/engine';
+import { Language } from './game/i18n';
 import { LEVELS } from './game/levels';
 import { loadSave, persistSave } from './game/storage';
 import { HudSnapshot, UpgradeKey } from './game/types';
@@ -34,6 +35,7 @@ function createInitialSnapshot(): HudSnapshot {
     starsByLevel: save.starsByLevel,
     bestTimeByLevel: save.bestTimeByLevel,
     muted: save.muted,
+    language: save.language,
     upgradeableCount: 0,
     selectedTowerId: null,
     selectedTowerCanUpgrade: false,
@@ -68,6 +70,10 @@ export default function App() {
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = snap.language;
+  }, [snap.language]);
 
   // Global keyboard shortcuts (edge-triggered, ignoring repeats)
   useEffect(() => {
@@ -145,6 +151,10 @@ export default function App() {
     engineRef.current?.upgradeSelectedTower();
   }, []);
 
+  const handleSetLanguage = useCallback((lang: Language) => {
+    engineRef.current?.setLanguage(lang);
+  }, []);
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#e4ebe0]">
       {/* Isolated full-viewport game canvas container */}
@@ -164,6 +174,7 @@ export default function App() {
         onReturnTitle={handleReturnTitle}
         onTogglePause={handleTogglePause}
         onToggleMute={handleToggleMute}
+        onSetLanguage={handleSetLanguage}
         onBuyUpgrade={handleBuyUpgrade}
         onUpgradeSelected={handleUpgradeSelected}
       />
