@@ -36,6 +36,7 @@ interface GameHudProps {
   onTogglePause: () => void;
   onToggleMute: () => void;
   onSetLanguage: (lang: Language) => void;
+  onResetCampaign: () => void;
   onBuyUpgrade: (key: UpgradeKey) => void;
   onUpgradeSelected: () => void;
 }
@@ -216,12 +217,20 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTogglePause,
   onToggleMute,
   onSetLanguage,
+  onResetCampaign,
   onBuyUpgrade,
   onUpgradeSelected,
 }) => {
   const [panel, setPanel] = useState<OverlayPanel>('none');
+  const [confirmReset, setConfirmReset] = useState(false);
   const tr = TRANSLATIONS[snap.language];
   const activeLevelName = tr.levelMeta[snap.levelId]?.name ?? snap.levelName;
+
+  const handleConfirmReset = () => {
+    setConfirmReset(false);
+    setPanel('none');
+    onResetCampaign();
+  };
 
   const closeAndStart = (lvlId: number) => {
     setPanel('none');
@@ -347,15 +356,48 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         </div>
 
-        {/* Larger flat control hint line */}
-        <div className="pointer-events-none flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-slate-700">
-          <span>{tr.controlsDrag}</span>
-          <span aria-hidden="true">·</span>
-          <span>{tr.controlsSlice}</span>
-          <span aria-hidden="true">·</span>
-          <span>{tr.controlsUpgrade}</span>
-          <span aria-hidden="true">·</span>
-          <span>{tr.controlsEnter}</span>
+        {/* Larger flat control hint line + subtle campaign reset control */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="pointer-events-none flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-slate-700">
+            <span>{tr.controlsDrag}</span>
+            <span aria-hidden="true">·</span>
+            <span>{tr.controlsSlice}</span>
+            <span aria-hidden="true">·</span>
+            <span>{tr.controlsUpgrade}</span>
+            <span aria-hidden="true">·</span>
+            <span>{tr.controlsEnter}</span>
+          </div>
+
+          <div className="pointer-events-auto flex items-center gap-2">
+            {confirmReset ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-300 bg-[#f8faf7] px-3 py-1.5 shadow-xs">
+                <span className="text-xs font-bold text-red-700">{tr.resetConfirmHint}</span>
+                <button
+                  type="button"
+                  onClick={handleConfirmReset}
+                  className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-700"
+                >
+                  {tr.resetConfirmBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200/70"
+                >
+                  {tr.cancelBtn}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300/90 bg-[#f8faf7]/90 px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition-colors hover:border-red-400 hover:bg-white hover:text-red-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{tr.resetGameBtn}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Sub-panels (Levels / Armory) */}
@@ -590,6 +632,41 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <Home className="h-4.5 w-4.5" />
                 <span>{tr.returnTitleBtn}</span>
               </button>
+
+              <div className="mt-1 border-t border-slate-200 pt-3">
+                {confirmReset ? (
+                  <div className="flex flex-col items-center gap-2 rounded-xl border border-red-200 bg-red-50/70 p-3">
+                    <span className="text-center text-xs font-bold text-red-800">
+                      {tr.resetConfirmHint}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleConfirmReset}
+                        className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700"
+                      >
+                        {tr.resetConfirmBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(false)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        {tr.cancelBtn}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold text-red-700 transition-colors hover:bg-red-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>{tr.resetGameBtn}</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

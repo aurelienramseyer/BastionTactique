@@ -155,6 +155,10 @@ export default function App() {
     engineRef.current?.setLanguage(lang);
   }, []);
 
+  const handleResetCampaign = useCallback(() => {
+    engineRef.current?.resetCampaign();
+  }, []);
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#e4ebe0]">
       {/* Isolated full-viewport game canvas container */}
@@ -175,6 +179,7 @@ export default function App() {
         onTogglePause={handleTogglePause}
         onToggleMute={handleToggleMute}
         onSetLanguage={handleSetLanguage}
+        onResetCampaign={handleResetCampaign}
         onBuyUpgrade={handleBuyUpgrade}
         onUpgradeSelected={handleUpgradeSelected}
       />

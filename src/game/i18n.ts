@@ -67,6 +67,10 @@ export interface TranslationPack {
   popBlocked: string;
   popCaptured: string;
   popLost: string;
+  resetGameBtn: string;
+  resetConfirmHint: string;
+  resetConfirmBtn: string;
+  cancelBtn: string;
   upgradeMeta: Record<'production' | 'defense' | 'speed' | 'artillery', { label: string; shortDesc: string }>;
   unitNames: Record<1 | 2 | 3 | 4 | 5, { name: string; unlockHint: string }>;
   levelMeta: Record<number, { name: string; subtitle: string }>;
@@ -140,6 +144,10 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     popBlocked: 'Bloqué',
     popCaptured: 'Conquise',
     popLost: 'Perdue',
+    resetGameBtn: 'Réinitialiser le jeu',
+    resetConfirmHint: 'Effacer progression et renforcements ?',
+    resetConfirmBtn: 'Tout réinitialiser',
+    cancelBtn: 'Annuler',
     upgradeMeta: {
       production: {
         label: 'Recrutement',
@@ -243,6 +251,10 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     popBlocked: 'Blockiert',
     popCaptured: 'Erobert',
     popLost: 'Verloren',
+    resetGameBtn: 'Spiel zurücksetzen',
+    resetConfirmHint: 'Fortschritt und Verstärkungen löschen?',
+    resetConfirmBtn: 'Alles zurücksetzen',
+    cancelBtn: 'Abbrechen',
     upgradeMeta: {
       production: {
         label: 'Rekrutierung',
@@ -346,6 +358,10 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     popBlocked: 'Blocked',
     popCaptured: 'Captured',
     popLost: 'Lost',
+    resetGameBtn: 'Reset game',
+    resetConfirmHint: 'Clear progress and all upgrades?',
+    resetConfirmBtn: 'Reset all',
+    cancelBtn: 'Cancel',
     upgradeMeta: {
       production: {
         label: 'Recruitment',

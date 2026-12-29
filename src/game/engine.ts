@@ -1,6 +1,7 @@
 import { soundEngine } from './audio';
 import { Language, TRANSLATIONS } from './i18n';
 import { LEVELS, TITLE_DIORAMA_LEVEL } from './levels';
+import { getDefaultSave } from './storage';
 import {
   Faction,
   FloatingPop,
@@ -242,6 +243,21 @@ export class TowerWarEngine {
     if (this.save.language === lang) return;
     this.save = { ...this.save, language: lang };
     this.persistCallback(this.save);
+    this.emitSnapshot();
+  }
+
+  resetCampaign() {
+    soundEngine.unlock();
+    const fresh = getDefaultSave();
+    this.save = {
+      ...fresh,
+      muted: this.save.muted,
+      language: this.save.language,
+    };
+    this.activeLevelId = 1;
+    this.persistCallback(this.save);
+    this.loadLevel(TITLE_DIORAMA_LEVEL, 'TITLE');
+    soundEngine.playDenied();
     this.emitSnapshot();
   }
 
@@ -1551,9 +1567,10 @@ export class TowerWarEngine {
     const playerTowers = this.towers.filter((t) => t.faction === 'player').length;
     const playerUnits = this.units.filter((u) => u.faction === 'player').length;
     const enemyTowers = this.towers.filter((t) => t.faction === 'enemyA' || t.faction === 'enemyB').length;
+    const neutralTowers = this.towers.filter((t) => t.faction === 'neutral').length;
     const enemyUnits = this.units.filter((u) => u.faction === 'enemyA' || u.faction === 'enemyB').length;
 
-    if (enemyTowers === 0 && enemyUnits === 0) {
+    if (enemyTowers === 0 && neutralTowers === 0 && enemyUnits === 0) {
       this.mode = 'VICTORY';
       this.pointerDown = false;
       this.dragMode = 'none';
