@@ -1,0 +1,796 @@
+import React, { useState } from 'react';
+import {
+  ArrowUp,
+  Coins,
+  Crosshair,
+  Footprints,
+  Home,
+  Lock,
+  Pause,
+  Play,
+  RotateCcw,
+  Shield,
+  Star,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import { LEVELS } from '../game/levels';
+import {
+  getUpgradeCost,
+  HudSnapshot,
+  UPGRADE_META,
+  UpgradeKey,
+} from '../game/types';
+
+interface GameHudProps {
+  snap: HudSnapshot;
+  onStartLevel: (levelId?: number) => void;
+  onRestart: () => void;
+  onNextLevel: () => void;
+  onReturnTitle: () => void;
+  onTogglePause: () => void;
+  onToggleMute: () => void;
+  onBuyUpgrade: (key: UpgradeKey) => void;
+  onUpgradeSelected: () => void;
+}
+
+type OverlayPanel = 'none' | 'levels' | 'upgrades';
+
+function formatTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+const UPGRADE_ICONS: Record<UpgradeKey, React.FC<{ className?: string }>> = {
+  production: Zap,
+  defense: Shield,
+  speed: Footprints,
+  artillery: Crosshair,
+};
+
+const UPGRADE_KEYS: UpgradeKey[] = ['production', 'defense', 'speed', 'artillery'];
+
+// Miniature SVG silhouettes matching the canvas towers 1:1
+const TowerLegendIcons = {
+  caserne: () => (
+    <svg viewBox="0 0 28 28" className="h-6 w-6 shrink-0" aria-hidden="true">
+      <circle cx="14" cy="14" r="9" fill="#2563eb" />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+        <rect
+          key={deg}
+          x="21.5"
+          y="12.2"
+          width="3.5"
+          height="3.6"
+          rx="1"
+          fill="#ffffff"
+          stroke="#1e40af"
+          strokeWidth="0.8"
+          transform={`rotate(${deg} 14 14)`}
+        />
+      ))}
+      <circle cx="14" cy="14" r="5" fill="#ffffff" />
+    </svg>
+  ),
+  rapide: () => (
+    <svg viewBox="0 0 28 28" className="h-6 w-6 shrink-0" aria-hidden="true">
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+        <rect
+          key={deg}
+          x="11.6"
+          y="1.8"
+          width="4.8"
+          height="5"
+          rx="1.2"
+          fill="#f59e0b"
+          transform={`rotate(${deg} 14 14)`}
+        />
+      ))}
+      <circle cx="14" cy="14" r="9" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.2" />
+      <circle cx="14" cy="14" r="6.5" fill="#2563eb" />
+      <polygon points="15,8.5 10.5,14.5 14,14.5 12.8,19.5 17.8,13 14.3,13" fill="#fef08a" />
+    </svg>
+  ),
+  bastion: () => (
+    <svg viewBox="0 0 28 28" className="h-6 w-6 shrink-0" aria-hidden="true">
+      <polygon
+        points="10,4 18,4 24,10 24,18 18,24 10,24 4,18 4,10"
+        fill="#334155"
+        stroke="#0f172a"
+        strokeWidth="1.2"
+      />
+      <polygon
+        points="11,6.5 17,6.5 21.5,11 21.5,17 17,21.5 11,21.5 6.5,17 6.5,11"
+        fill="#2563eb"
+      />
+      <rect x="14" y="10.2" width="12" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="14" y="14.6" width="12" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="24" y="10" width="2.4" height="3.6" fill="#f59e0b" />
+      <rect x="24" y="14.4" width="2.4" height="3.6" fill="#f59e0b" />
+      <circle cx="13" cy="14" r="4.8" fill="#ffffff" />
+    </svg>
+  ),
+};
+
+export const GameHud: React.FC<GameHudProps> = ({
+  snap,
+  onStartLevel,
+  onRestart,
+  onNextLevel,
+  onReturnTitle,
+  onTogglePause,
+  onToggleMute,
+  onBuyUpgrade,
+  onUpgradeSelected,
+}) => {
+  const [panel, setPanel] = useState<OverlayPanel>('none');
+
+  const closeAndStart = (lvlId: number) => {
+    setPanel('none');
+    onStartLevel(lvlId);
+  };
+
+  const canAffordAnyUpgrade = UPGRADE_KEYS.some((k) => {
+    const cost = getUpgradeCost(k, snap.upgrades[k]);
+    return cost > 0 && snap.gold >= cost;
+  });
+
+  // --- TITLE SCREEN ---
+  if (snap.mode === 'TITLE') {
+    return (
+      <div className="pointer-events-none fixed inset-0 flex flex-col justify-between p-6 md:p-10 lg:p-14">
+        {/* Top-right audio & gold controls */}
+        <div className="pointer-events-auto flex items-center justify-end gap-5">
+          <div className="flex items-center gap-2 text-lg font-bold text-slate-900 tabular-nums">
+            <Coins className="h-5 w-5 text-amber-600" />
+            <span>{snap.gold} Or</span>
+          </div>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={snap.muted ? 'Activer le son' : 'Couper le son'}
+            className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-300 bg-[#f8faf7] text-slate-800 shadow-xs transition-colors hover:bg-white hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          >
+            {snap.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+          </button>
+        </div>
+
+        {/* Left-anchored bespoke SVG lockup over calm daylight negative space */}
+        <div className="pointer-events-auto my-auto max-w-xl">
+          <div className="mb-6">
+            <svg
+              viewBox="0 0 340 104"
+              className="h-auto w-[300px] sm:w-[370px] lg:w-[410px]"
+              role="img"
+              aria-label="Bastion Tactique"
+            >
+              {/* Stylized isometric bastion tower emblem */}
+              <g transform="translate(2, 10) scale(1.1)">
+                <polygon points="34,6 60,20 60,54 34,68 8,54 8,20" fill="#1e40af" />
+                <polygon points="34,2 60,16 34,30 8,16" fill="#2563eb" />
+                <polygon points="8,20 34,34 34,68 8,54" fill="#1d4ed8" />
+                <polygon points="60,20 34,34 34,68 60,54" fill="#3b82f6" />
+                <polygon points="34,8 49,16 34,24 19,16" fill="#ffffff" />
+                <circle cx="34" cy="16" r="3.8" fill="#f59e0b" />
+                <rect x="19" y="38" width="5" height="9" rx="1.5" fill="rgba(255,255,255,0.7)" />
+                <rect x="44" y="38" width="5" height="9" rx="1.5" fill="rgba(255,255,255,0.9)" />
+              </g>
+
+              <text
+                x="88"
+                y="58"
+                fill="#0f172a"
+                style={{
+                  fontFamily: '"Outfit", sans-serif',
+                  fontSize: '54px',
+                  fontWeight: 800,
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                Bastion
+              </text>
+              <text
+                x="90"
+                y="82"
+                fill="#2563eb"
+                style={{
+                  fontFamily: '"Outfit", sans-serif',
+                  fontSize: '20px',
+                  fontWeight: 700,
+                  letterSpacing: '0.2em',
+                }}
+              >
+                TACTIQUE
+              </text>
+            </svg>
+          </div>
+
+          <p className="mb-8 max-w-md text-lg font-medium leading-relaxed text-slate-800">
+            Tracez vos lignes d’assaut, coupez les renforts adverses et fortifiez vos tours pour conquérir chaque territoire.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3.5">
+            <button
+              type="button"
+              onClick={() => onStartLevel(snap.unlockedLevel)}
+              className="inline-flex h-14 items-center gap-3 whitespace-nowrap rounded-xl bg-blue-600 px-8 text-lg font-bold text-white shadow-sm transition-transform hover:bg-blue-700 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              <Play className="h-5 w-5 fill-current" />
+              <span>{snap.unlockedLevel > 1 ? `Jouer · Niv. ${snap.unlockedLevel}` : 'Jouer'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPanel('levels')}
+              className="inline-flex h-14 items-center whitespace-nowrap rounded-xl border border-slate-300 bg-[#f8faf7] px-6 text-base font-bold text-slate-900 shadow-xs transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              Niveaux ({snap.unlockedLevel}/{snap.totalLevels})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPanel('upgrades')}
+              className="inline-flex h-14 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-[#f8faf7] px-6 text-base font-bold text-slate-900 shadow-xs transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              <span>Défenses</span>
+              {canAffordAnyUpgrade && (
+                <ArrowUp className="h-5 w-5 text-amber-600" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Larger flat control hint line */}
+        <div className="pointer-events-none flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-slate-700">
+          <span>Glisser pour relier</span>
+          <span aria-hidden="true">·</span>
+          <span>Trancher un lien pour couper</span>
+          <span aria-hidden="true">·</span>
+          <span>Double-clic pour améliorer</span>
+          <span aria-hidden="true">·</span>
+          <span>Entrée jouer</span>
+        </div>
+
+        {/* Sub-panels (Levels / Armory) */}
+        {panel === 'levels' && (
+          <LevelSelectModal
+            snap={snap}
+            onClose={() => setPanel('none')}
+            onSelectLevel={closeAndStart}
+          />
+        )}
+        {panel === 'upgrades' && (
+          <UpgradesModal
+            snap={snap}
+            onClose={() => setPanel('none')}
+            onBuy={onBuyUpgrade}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // --- ACTIVE PLAY / PAUSED / END SCREENS ---
+  const showTowerAction =
+    snap.mode === 'PLAYING' && snap.selectedTowerId && snap.selectedTowerLevel > 0;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 flex flex-col justify-between">
+      {/* Top Perimeter HUD Bar (solid opaque surface, larger crisp typography) */}
+      <div className="flex items-center justify-between gap-3 px-3 pt-2.5 sm:px-5 sm:pt-3">
+        {/* Left: Level metadata */}
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-slate-300 bg-[#f8faf7]/95 px-3 py-1.5 shadow-xs sm:px-4 sm:py-2">
+          <button
+            type="button"
+            onClick={onReturnTitle}
+            aria-label="Menu principal"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
+          >
+            <Home className="h-5 w-5" />
+          </button>
+          <span className="h-5 w-px bg-slate-300" aria-hidden="true" />
+          <div className="flex items-center gap-2 whitespace-nowrap text-base sm:text-lg">
+            <span className="font-display font-extrabold text-slate-900 tabular-nums">
+              Niv. {snap.levelId}
+            </span>
+            <span className="hidden text-slate-400 sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <span className="hidden font-semibold text-slate-700 sm:inline">
+              {snap.levelName}
+            </span>
+          </div>
+        </div>
+
+        {/* Center: Larger Dominance Progress Bar with bold integer counts */}
+        <div className="flex min-w-[140px] max-w-[380px] flex-1 flex-col items-center gap-1 px-1">
+          <div className="flex w-full items-center justify-between text-xs font-bold tabular-nums sm:text-[15px]">
+            <span className="text-blue-700">Vous {snap.playerTroops}</span>
+            <span className="hidden text-slate-600 sm:inline">
+              Tours {snap.playerTowers}/{snap.totalTowers}
+            </span>
+            <span className="text-red-700">
+              Rival {snap.enemyATroops + snap.enemyBTroops}
+            </span>
+          </div>
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-300/90 sm:h-3">
+            <div
+              className="h-full bg-blue-600 transition-all duration-150"
+              style={{ width: `${Math.round(snap.playerShare * 100)}%` }}
+            />
+            {snap.enemyBShare > 0.005 && (
+              <div
+                className="h-full bg-amber-500 transition-all duration-150"
+                style={{ width: `${Math.round(snap.enemyBShare * 100)}%` }}
+              />
+            )}
+            <div
+              className="h-full bg-red-600 transition-all duration-150"
+              style={{ width: `${Math.round(snap.enemyAShare * 100)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Right: Timer, Gold, Audio, Restart, Pause */}
+        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-slate-300 bg-[#f8faf7]/95 p-1 shadow-xs">
+          <div className="hidden items-center px-3 text-base font-bold text-slate-900 tabular-nums lg:flex">
+            <span>{formatTime(snap.elapsedTime)}</span>
+          </div>
+          <span className="hidden h-5 w-px bg-slate-300 lg:block" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 px-2.5 text-base font-bold text-amber-700 tabular-nums">
+            <Coins className="h-4.5 w-4.5" />
+            <span>{snap.gold}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={snap.muted ? 'Activer le son' : 'Couper le son'}
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
+          >
+            {snap.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={onRestart}
+            aria-label="Recommencer le niveau"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
+          >
+            <RotateCcw className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={onTogglePause}
+            aria-label="Pause"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
+          >
+            <Pause className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom edge: Clear Tower Type Visual Legend + Contextual Upgrade Action */}
+      <div className="flex items-end justify-between gap-4 px-3 pb-2.5 sm:px-5 sm:pb-3">
+        {/* Visual tower-type legend matching canvas silhouettes 1:1 */}
+        <div className="hidden items-center gap-4 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs md:flex">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <TowerLegendIcons.caserne />
+            <span>Caserne</span>
+          </span>
+          <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <TowerLegendIcons.rapide />
+            <span>
+              Rapide <span className="font-bold text-amber-700">+40%</span>
+            </span>
+          </span>
+          <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <TowerLegendIcons.bastion />
+            <span>Bastion canon</span>
+          </span>
+        </div>
+
+        {/* Selected Tower Upgrade CTA */}
+        <div className="pointer-events-auto mx-auto md:mx-0">
+          {showTowerAction ? (
+            <button
+              type="button"
+              onClick={onUpgradeSelected}
+              disabled={!snap.selectedTowerCanUpgrade}
+              className={`inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-xl border px-6 text-base font-bold shadow-sm transition-transform active:scale-[0.98] ${
+                snap.selectedTowerCanUpgrade
+                  ? 'border-amber-600 bg-amber-500 text-white hover:bg-amber-600'
+                  : 'border-slate-300 bg-[#f8faf7]/95 text-slate-600'
+              }`}
+            >
+              <ArrowUp className="h-5 w-5" />
+              <span>
+                {snap.selectedTowerLevel >= 3
+                  ? 'Tour Niv. Max'
+                  : `Améliorer Niv. ${snap.selectedTowerLevel + 1} · ${snap.selectedTowerCost} unités`}
+              </span>
+            </button>
+          ) : snap.levelId === 1 && snap.elapsedTime < 14 ? (
+            <div className="rounded-xl border border-slate-300/80 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs">
+              Glissez d’une tour bleue vers une tour grise pour l’attaquer
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {/* PAUSE MODAL */}
+      {snap.mode === 'PAUSED' && (
+        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="panel-enter w-full max-w-md rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
+            <div className="mb-1 text-sm font-semibold text-slate-600">
+              Niv. {snap.levelId} · {snap.levelName}
+            </div>
+            <h2 className="font-display mb-6 text-3xl font-extrabold text-slate-900">
+              Pause
+            </h2>
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={onTogglePause}
+                className="inline-flex h-13 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-base font-bold text-white transition-colors hover:bg-blue-700"
+              >
+                <Play className="h-5 w-5 fill-current" />
+                <span>Reprendre</span>
+              </button>
+              <button
+                type="button"
+                onClick={onRestart}
+                className="inline-flex h-13 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+              >
+                <RotateCcw className="h-5 w-5" />
+                <span>Recommencer</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanel('upgrades')}
+                className="inline-flex h-13 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-6 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+              >
+                <Shield className="h-5 w-5 text-amber-600" />
+                <span>Défenses ({snap.gold} Or)</span>
+              </button>
+              <button
+                type="button"
+                onClick={onReturnTitle}
+                className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-base font-medium text-slate-600 transition-colors hover:text-slate-900"
+              >
+                <Home className="h-4.5 w-4.5" />
+                <span>Retour à l’accueil</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VICTORY MODAL */}
+      {snap.mode === 'VICTORY' && (
+        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="panel-enter w-full max-w-lg rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
+            <div className="mb-3 flex items-center justify-center gap-2">
+              {[1, 2, 3].map((s) => (
+                <Star
+                  key={s}
+                  className={`h-10 w-10 ${
+                    s <= snap.lastStars
+                      ? 'fill-amber-400 text-amber-500'
+                      : 'fill-slate-200 text-slate-300'
+                  }`}
+                />
+              ))}
+            </div>
+            <div className="mb-1 text-center text-sm font-bold text-blue-700">
+              Niveau {snap.levelId} conquis
+            </div>
+            <h2 className="font-display mb-6 text-center text-4xl font-extrabold text-slate-900">
+              Victoire
+            </h2>
+
+            <div className="mb-7 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4 text-center">
+              <div>
+                <div className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {formatTime(snap.elapsedTime)}
+                </div>
+                <div className="text-sm font-medium text-slate-600">Temps</div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+                  {snap.capturesCount}
+                </div>
+                <div className="text-sm font-medium text-slate-600">Conquêtes</div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-extrabold text-amber-600 tabular-nums">
+                  +{snap.lastRewardGold} Or
+                </div>
+                <div className="text-sm font-medium text-slate-600">Récompense</div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {snap.levelId < snap.totalLevels ? (
+                <button
+                  type="button"
+                  onClick={onNextLevel}
+                  className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-lg font-bold text-white transition-colors hover:bg-blue-700"
+                >
+                  <Play className="h-5 w-5 fill-current" />
+                  <span>Niveau suivant ({snap.levelId + 1})</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onReturnTitle}
+                  className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-lg font-bold text-white transition-colors hover:bg-blue-700"
+                >
+                  <Home className="h-5 w-5" />
+                  <span>Campagne terminée · Accueil</span>
+                </button>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPanel('upgrades')}
+                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+                >
+                  <Coins className="h-4.5 w-4.5 text-amber-600" />
+                  <span>Défenses ({snap.gold})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onRestart}
+                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+                >
+                  <RotateCcw className="h-4.5 w-4.5" />
+                  <span>Rejouer</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DEFEAT MODAL */}
+      {snap.mode === 'DEFEAT' && (
+        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="panel-enter w-full max-w-lg rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
+            <div className="mb-1 text-center text-sm font-bold text-red-700">
+              Niv. {snap.levelId} · {snap.levelName}
+            </div>
+            <h2 className="font-display mb-3 text-center text-4xl font-extrabold text-slate-900">
+              Défaite
+            </h2>
+            <p className="mb-7 text-center text-base text-slate-700">
+              Renforcez vos défenses ou prenez les tours neutres plus rapidement pour couper l’élan rival.
+            </p>
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={onRestart}
+                className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-lg font-bold text-white transition-colors hover:bg-blue-700"
+              >
+                <RotateCcw className="h-5 w-5" />
+                <span>Rejouer</span>
+              </button>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPanel('upgrades')}
+                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+                >
+                  <Shield className="h-4.5 w-4.5 text-amber-600" />
+                  <span>Défenses</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onReturnTitle}
+                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+                >
+                  <Home className="h-4.5 w-4.5" />
+                  <span>Accueil</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upgrades drawer accessible from Pause / Victory / Defeat */}
+      {panel === 'upgrades' && (
+        <UpgradesModal
+          snap={snap}
+          onClose={() => setPanel('none')}
+          onBuy={onBuyUpgrade}
+        />
+      )}
+    </div>
+  );
+};
+
+// --- Level Selection Modal ---
+const LevelSelectModal: React.FC<{
+  snap: HudSnapshot;
+  onClose: () => void;
+  onSelectLevel: (id: number) => void;
+}> = ({ snap, onClose, onSelectLevel }) => {
+  return (
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="panel-enter w-full max-w-3xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-3xl font-extrabold text-slate-900">
+              Choisir un niveau
+            </h2>
+            <p className="text-base text-slate-600">
+              Progression sauvegardée · {snap.unlockedLevel}/{LEVELS.length} débloqués
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="grid max-h-[65vh] grid-cols-2 gap-3.5 overflow-y-auto pr-1 sm:grid-cols-4">
+          {LEVELS.map((lvl) => {
+            const unlocked = lvl.id <= snap.unlockedLevel;
+            const stars = snap.starsByLevel[lvl.id] ?? 0;
+            const best = snap.bestTimeByLevel[lvl.id];
+            return (
+              <button
+                key={lvl.id}
+                type="button"
+                disabled={!unlocked}
+                onClick={() => onSelectLevel(lvl.id)}
+                className={`flex flex-col items-start justify-between rounded-xl border p-4 text-left transition-colors ${
+                  unlocked
+                    ? 'border-slate-300 bg-white hover:border-blue-500 hover:bg-blue-50/40'
+                    : 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-70'
+                }`}
+              >
+                <div className="mb-2.5 flex w-full items-center justify-between">
+                  <span className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+                    {lvl.id}
+                  </span>
+                  {unlocked ? (
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3].map((s) => (
+                        <Star
+                          key={s}
+                          className={`h-4 w-4 ${
+                            s <= stars
+                              ? 'fill-amber-400 text-amber-500'
+                              : 'text-slate-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <Lock className="h-4 w-4 text-slate-400" />
+                  )}
+                </div>
+                <div className="text-base font-bold leading-snug text-slate-900">
+                  {lvl.name}
+                </div>
+                <div className="mt-1.5 text-sm font-medium text-slate-600 tabular-nums">
+                  {best !== undefined ? `Record ${formatTime(best)}` : `${lvl.goldReward} Or`}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- Permanent Defense Upgrades Modal ---
+const UpgradesModal: React.FC<{
+  snap: HudSnapshot;
+  onClose: () => void;
+  onBuy: (key: UpgradeKey) => void;
+}> = ({ snap, onClose, onBuy }) => {
+  return (
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="panel-enter w-full max-w-xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl font-extrabold text-slate-900">
+              Amélioration des défenses
+            </h2>
+            <p className="text-base text-slate-600">
+              Bonus permanents appliqués à tous les niveaux
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-base font-bold text-amber-700 tabular-nums">
+              <Coins className="h-5 w-5" />
+              <span>{snap.gold} Or</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="divide-y divide-slate-200 border-y border-slate-200">
+          {UPGRADE_KEYS.map((key) => {
+            const meta = UPGRADE_META[key];
+            const lvl = snap.upgrades[key];
+            const cost = getUpgradeCost(key, lvl);
+            const isMax = lvl >= meta.maxLevel;
+            const canBuy = !isMax && snap.gold >= cost;
+            const Icon = UPGRADE_ICONS[key];
+
+            return (
+              <div key={key} className="flex items-center justify-between gap-4 py-4">
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-200/80 text-slate-900">
+                    <Icon className="h-5.5 w-5.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-base font-bold text-slate-900">
+                      <span>{meta.label}</span>
+                      <span className="text-sm font-bold text-blue-700 tabular-nums">
+                        {meta.effectLabel(lvl)}
+                      </span>
+                    </div>
+                    <div className="text-sm text-slate-600">{meta.shortDesc}</div>
+                    <div className="mt-2.5 flex items-center gap-1.5">
+                      {Array.from({ length: meta.maxLevel }).map((_, i) => (
+                        <span
+                          key={i}
+                          className={`h-2 w-7 rounded-full ${
+                            i < lvl ? 'bg-blue-600' : 'bg-slate-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!canBuy}
+                  onClick={() => onBuy(key)}
+                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-5 text-base font-bold tabular-nums transition-colors ${
+                    isMax
+                      ? 'bg-slate-200/80 text-slate-500'
+                      : canBuy
+                        ? 'bg-amber-500 text-white hover:bg-amber-600'
+                        : 'border border-slate-300 bg-white text-slate-400'
+                  }`}
+                >
+                  {isMax ? (
+                    <span>Max</span>
+                  ) : (
+                    <>
+                      <Coins className="h-4 w-4" />
+                      <span>{cost}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

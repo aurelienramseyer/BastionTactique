@@ -1,0 +1,357 @@
+export type GameMode = 'TITLE' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'DEFEAT';
+
+export type Faction = 'player' | 'enemyA' | 'enemyB' | 'neutral';
+
+export type TowerType = 'normal' | 'fortress' | 'factory';
+
+export type UpgradeKey = 'production' | 'defense' | 'speed' | 'artillery';
+
+export interface UpgradeState {
+  production: number; // 1..5
+  defense: number;    // 1..5
+  speed: number;      // 1..5
+  artillery: number;  // 1..5
+}
+
+export interface SaveData {
+  unlockedLevel: number;           // 1..N
+  starsByLevel: Record<number, number>; // 1..3
+  bestTimeByLevel: Record<number, number>; // seconds
+  gold: number;
+  upgrades: UpgradeState;
+  muted: boolean;
+}
+
+export interface ThemePalette {
+  name: string;
+  bgBase: string;
+  bgAccent: string;
+  contour: string;
+  water: string;
+  waterEdge: string;
+  tree: string;
+  treeDark: string;
+  stone: string;
+  road: string;
+  roadBorder: string;
+}
+
+export interface TowerDef {
+  id: string;
+  x: number; // 0..1000
+  y: number; // 0..600
+  faction: Faction;
+  type: TowerType;
+  level: 1 | 2 | 3;
+  troops: number;
+}
+
+export interface DecorProp {
+  kind: 'tree' | 'rock' | 'bush' | 'monolith';
+  x: number;
+  y: number;
+  scale: number;
+  rot: number;
+}
+
+export interface WaterZone {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  rot: number;
+}
+
+export interface BridgeProp {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+}
+
+export interface AiConfig {
+  enemyA?: {
+    thinkInterval: number; // seconds between decisions
+    aggressiveness: number; // 0.3..1.0
+    upgradeChance: number;  // 0..1
+    productionMult: number; // 0.7..1.25
+    startingDelay: number;  // seconds before first attack
+  };
+  enemyB?: {
+    thinkInterval: number;
+    aggressiveness: number;
+    upgradeChance: number;
+    productionMult: number;
+    startingDelay: number;
+  };
+}
+
+export interface LevelDef {
+  id: number;
+  name: string;
+  subtitle: string;
+  theme: ThemePalette;
+  parTime: number; // seconds for 3 stars
+  goldReward: number;
+  towers: TowerDef[];
+  water?: WaterZone[];
+  bridges?: BridgeProp[];
+  decor?: DecorProp[];
+  ai: AiConfig;
+}
+
+export interface Tower {
+  id: string;
+  x: number;
+  y: number;
+  faction: Faction;
+  type: TowerType;
+  level: 1 | 2 | 3;
+  troops: number;
+  radius: number;
+  // Simulation timers & animation state
+  spawnAccum: number;
+  dispatchCooldown: number;
+  turretAngle: number;
+  turretCooldown: number;
+  turretCharge: number; // 0..1 windup telegraph
+  turretTargetX: number;
+  turretTargetY: number;
+  hitFlash: number;     // 0..1
+  captureFlash: number; // 0..1
+  upgradeFlash: number; // 0..1
+  aiWindup: number;     // 0..1 pulse before AI opens lane
+  squash: number;       // >0 vertical squash, <0 vertical stretch
+  squashVel: number;
+  pulsePhase: number;
+}
+
+export interface Lane {
+  id: string;
+  fromId: string;
+  toId: string;
+  faction: Faction;
+  dispatchTimer: number;
+  createdAt: number;
+  flash: number;
+  // Slight organic curve offset for bidirectional lanes
+  curveOffset: number;
+}
+
+export interface Unit {
+  id: number;
+  faction: Faction;
+  fromId: string;
+  toId: string;
+  laneId: string;
+  t: number;        // 0..1 along path
+  speed: number;    // units/sec in world pixels
+  length: number;   // total curve length
+  lateral: number;  // tiny offset so marching units form crisp squads
+  bobPhase: number;
+  x: number;
+  y: number;
+  angle: number;
+  curveOffset: number;
+  hp: number;
+  maxHp: number;
+  isHeavy: boolean;
+  flash: number;
+}
+
+export interface Projectile {
+  id: number;
+  faction: Faction;
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  t: number; // 0..1
+  duration: number;
+  arcHeight: number;
+  damage: number;
+  splashRadius: number;
+  targetUnitId: number | null;
+}
+
+export interface Particle {
+  active: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  shape: 'circle' | 'triangle' | 'ring' | 'square' | 'spark';
+  rot: number;
+  vRot: number;
+  gravity: number;
+}
+
+export interface FloatingPop {
+  active: boolean;
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  scale: number;
+}
+
+export interface HudSnapshot {
+  mode: GameMode;
+  levelId: number;
+  levelName: string;
+  levelSubtitle: string;
+  totalLevels: number;
+  elapsedTime: number;
+  parTime: number;
+  playerTowers: number;
+  enemyTowers: number;
+  neutralTowers: number;
+  totalTowers: number;
+  playerTroops: number;
+  enemyATroops: number;
+  enemyBTroops: number;
+  playerShare: number; // 0..1
+  enemyAShare: number; // 0..1
+  enemyBShare: number; // 0..1
+  gold: number;
+  lastRewardGold: number;
+  lastStars: number;
+  upgrades: UpgradeState;
+  unlockedLevel: number;
+  starsByLevel: Record<number, number>;
+  bestTimeByLevel: Record<number, number>;
+  muted: boolean;
+  upgradeableCount: number;
+  selectedTowerId: string | null;
+  selectedTowerCanUpgrade: boolean;
+  selectedTowerCost: number;
+  selectedTowerLevel: number;
+  selectedTowerType: TowerType | null;
+  capturesCount: number;
+  lossesCount: number;
+}
+
+export const WORLD_W = 1000;
+export const WORLD_H = 600;
+
+export const UPGRADE_META: Record<
+  UpgradeKey,
+  {
+    label: string;
+    shortDesc: string;
+    baseCost: number;
+    costStep: number;
+    maxLevel: number;
+    effectLabel: (lvl: number) => string;
+  }
+> = {
+  production: {
+    label: 'Recrutement',
+    shortDesc: 'Vitesse de génération des unités',
+    baseCost: 50,
+    costStep: 45,
+    maxLevel: 5,
+    effectLabel: (lvl) => `+${(lvl - 1) * 10}%`,
+  },
+  defense: {
+    label: 'Fortifications',
+    shortDesc: 'Résistance de toutes vos tours',
+    baseCost: 55,
+    costStep: 50,
+    maxLevel: 5,
+    effectLabel: (lvl) => `+${(lvl - 1) * 11}%`,
+  },
+  speed: {
+    label: 'Marche Rapide',
+    shortDesc: 'Déplacement des escouades',
+    baseCost: 45,
+    costStep: 40,
+    maxLevel: 5,
+    effectLabel: (lvl) => `+${(lvl - 1) * 9}%`,
+  },
+  artillery: {
+    label: 'Artillerie',
+    shortDesc: 'Cadence & portée des bastions',
+    baseCost: 60,
+    costStep: 55,
+    maxLevel: 5,
+    effectLabel: (lvl) => `+${(lvl - 1) * 14}%`,
+  },
+};
+
+export function getUpgradeCost(key: UpgradeKey, currentLevel: number): number {
+  const meta = UPGRADE_META[key];
+  if (currentLevel >= meta.maxLevel) return 0;
+  return meta.baseCost + (currentLevel - 1) * meta.costStep;
+}
+
+export function getTowerUpgradeCost(level: 1 | 2 | 3): number {
+  if (level === 1) return 14;
+  if (level === 2) return 28;
+  return 0;
+}
+
+export function getTowerMaxTroops(type: TowerType, level: 1 | 2 | 3): number {
+  const base = type === 'factory' ? 28 : type === 'fortress' ? 26 : 25;
+  if (level === 1) return base;
+  if (level === 2) return Math.round(base * 1.75);
+  return Math.round(base * 2.75);
+}
+
+export function getTowerMaxLanes(level: 1 | 2 | 3): number {
+  return level; // 1 lane at lvl 1, 2 at lvl 2, 3 at lvl 3
+}
+
+export function getFactionPalette(faction: Faction) {
+  switch (faction) {
+    case 'player':
+      return {
+        primary: '#2563EB',
+        deep: '#1E40AF',
+        light: '#60A5FA',
+        tint: '#DBEAFE',
+        ring: '#3B82F6',
+        text: '#FFFFFF',
+        name: 'Vous',
+      };
+    case 'enemyA':
+      return {
+        primary: '#DC2626',
+        deep: '#991B1B',
+        light: '#F87171',
+        tint: '#FEE2E2',
+        ring: '#EF4444',
+        text: '#FFFFFF',
+        name: 'Carmin',
+      };
+    case 'enemyB':
+      return {
+        primary: '#D97706',
+        deep: '#92400E',
+        light: '#FBBF24',
+        tint: '#FEF3C7',
+        ring: '#F59E0B',
+        text: '#FFFFFF',
+        name: 'Ambre',
+      };
+    default:
+      return {
+        primary: '#64748B',
+        deep: '#475569',
+        light: '#94A3B8',
+        tint: '#E2E8F0',
+        ring: '#94A3B8',
+        text: '#1E293B',
+        name: 'Neutre',
+      };
+  }
+}

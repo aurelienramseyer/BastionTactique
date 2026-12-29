@@ -1,0 +1,6 @@
+{
+  "name": "Bastion Tactique",
+  "description": "Conquérez les tours ennemies, tracez vos lignes d'assaut et améliorez vos défenses dans ce jeu de stratégie tactique épuré.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
