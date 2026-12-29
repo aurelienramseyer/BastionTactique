@@ -589,11 +589,11 @@ export class TowerWarEngine {
     let maxY = 0;
     if (this.towers.length > 0) {
       for (const t of this.towers) {
-        const margin = t.radius + 46; // Room for shadow, canon barrel, upgrade badge & nameplate
+        const margin = t.radius + 52; // Room for shadow, cannon barrel, top lane slots & nameplate
         minX = Math.min(minX, t.x - margin);
         maxX = Math.max(maxX, t.x + margin);
-        minY = Math.min(minY, t.y - margin * 0.85);
-        maxY = Math.max(maxY, t.y + margin + 12);
+        minY = Math.min(minY, t.y - margin);
+        maxY = Math.max(maxY, t.y + margin + 10);
       }
       minX = Math.max(0, minX);
       minY = Math.max(0, minY);
@@ -746,16 +746,24 @@ export class TowerWarEngine {
         }
       } else if (target) {
         let connected = 0;
+        let blocked = 0;
         let isReinforce = target.faction === 'player';
         for (const srcId of this.dragSources) {
           if (srcId === target.id) continue;
+          const src = this.getTower(srcId);
+          if (src && this.isLaneBlocked(src, target)) {
+            blocked++;
+            continue;
+          }
           const ok = this.createLane(srcId, target.id, 'player', true);
           if (ok) connected++;
         }
         if (connected > 0) {
           soundEngine.playLaneConnect(isReinforce);
-          target.squash = 0.1;
           this.spawnRing(target.x, target.y, target.radius + 8, isReinforce ? '#60a5fa' : '#f59e0b');
+        } else if (blocked > 0) {
+          soundEngine.playDenied();
+          this.spawnPop(target.x, target.y - target.radius - 12, 'Bloqué', '#dc2626', 0.95);
         }
       }
     }
@@ -800,8 +808,8 @@ export class TowerWarEngine {
 
   private getUpgradeBadgePos(t: Tower) {
     return {
-      x: t.x + t.radius * 0.78,
-      y: t.y - t.radius * 0.78,
+      x: t.x + t.radius * 0.9,
+      y: t.y - t.radius * 0.56,
     };
   }
 
@@ -835,16 +843,60 @@ export class TowerWarEngine {
     } else if (isPlayerAction) {
       soundEngine.playUpgrade();
     }
+    // Remove any existing lane that the newly enlarged tower now obstructs
+    for (let i = this.lanes.length - 1; i >= 0; i--) {
+      const l = this.lanes[i];
+      if (l.fromId === t.id || l.toId === t.id) continue;
+      const lf = this.getTower(l.fromId);
+      const lt = this.getTower(l.toId);
+      if (lf && lt && this.segmentHitsTower(lf, lt, t, 8)) {
+        this.lanes.splice(i, 1);
+      }
+    }
     this.emitSnapshot();
     return true;
   }
 
   // --- Lanes management ---
 
+  private segmentHitsTower(from: Tower, to: Tower, obs: Tower, extraPad = 10): boolean {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1) return false;
+    const rawT = ((obs.x - from.x) * dx + (obs.y - from.y) * dy) / lenSq;
+    if (rawT <= 0.02 || rawT >= 0.98) return false;
+    const cx = from.x + rawT * dx;
+    const cy = from.y + rawT * dy;
+    const dist = Math.hypot(obs.x - cx, obs.y - cy);
+    return dist < obs.radius + extraPad;
+  }
+
+  private getBlockingTower(from: Tower, to: Tower): Tower | null {
+    let best: Tower | null = null;
+    let bestDist = Infinity;
+    for (const obs of this.towers) {
+      if (obs.id === from.id || obs.id === to.id) continue;
+      if (this.segmentHitsTower(from, to, obs, 10)) {
+        const d = Math.hypot(obs.x - from.x, obs.y - from.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = obs;
+        }
+      }
+    }
+    return best;
+  }
+
+  private isLaneBlocked(from: Tower, to: Tower): boolean {
+    return this.getBlockingTower(from, to) !== null;
+  }
+
   private createLane(fromId: string, toId: string, faction: Faction, immediateBurst: boolean): boolean {
     const from = this.getTower(fromId);
     const to = this.getTower(toId);
     if (!from || !to || from.id === to.id || from.faction !== faction) return false;
+    if (this.isLaneBlocked(from, to)) return false;
 
     // Duplicate lane? Just bump its flash
     const existing = this.lanes.find((l) => l.fromId === fromId && l.toId === toId);
@@ -1377,6 +1429,7 @@ export class TowerWarEngine {
     let bestScore = -Infinity;
 
     for (const target of others) {
+      if (this.isLaneBlocked(candidate, target)) continue;
       const dist = Math.hypot(target.x - candidate.x, target.y - candidate.y);
       const alreadyLinked = this.lanes.some((l) => l.fromId === candidate.id && l.toId === target.id);
       if (alreadyLinked && Math.random() > 0.15) continue;
@@ -1768,11 +1821,16 @@ export class TowerWarEngine {
     const snapX = target ? target.x : this.pointerWorldX;
     const snapY = target ? target.y : this.pointerWorldY;
 
-    // Magnetic target highlight halo
+    // Magnetic target highlight halo (turns red if all dragged lanes are blocked)
     if (target && !this.dragSources.includes(target.id)) {
+      const allBlocked = this.dragSources.every((srcId) => {
+        if (srcId === target.id) return true;
+        const src = this.getTower(srcId);
+        return src ? this.isLaneBlocked(src, target) : true;
+      });
       const isReinforce = target.faction === 'player';
       g.save();
-      g.strokeStyle = isReinforce ? '#2563eb' : '#f59e0b';
+      g.strokeStyle = allBlocked ? '#dc2626' : isReinforce ? '#2563eb' : '#f59e0b';
       g.lineWidth = 3.5;
       g.beginPath();
       g.arc(target.x, target.y, target.radius + 11 + Math.sin(this.totalTime * 10) * 2.5, 0, Math.PI * 2);
@@ -1795,15 +1853,23 @@ export class TowerWarEngine {
       if (target && target.id === src.id) continue;
       const dist = Math.hypot(snapX - src.x, snapY - src.y);
       if (dist < 16) continue;
+      const blocker = target ? this.getBlockingTower(src, target) : null;
+      const isBlocked = blocker !== null;
       const ang = Math.atan2(snapY - src.y, snapX - src.x);
       const endX = target ? snapX - Math.cos(ang) * (target.radius + 8) : snapX;
       const endY = target ? snapY - Math.sin(ang) * (target.radius + 8) : snapY;
 
       g.save();
-      g.strokeStyle = target?.faction === 'player' ? '#2563eb' : '#1d4ed8';
+      const arrowColor = isBlocked
+        ? '#dc2626'
+        : target?.faction === 'player'
+          ? '#2563eb'
+          : '#1d4ed8';
+      g.strokeStyle = arrowColor;
+      g.globalAlpha = isBlocked ? 0.72 : 1;
       g.lineWidth = 5;
-      g.setLineDash([10, 8]);
-      g.lineDashOffset = -this.totalTime * 55;
+      g.setLineDash(isBlocked ? [6, 8] : [10, 8]);
+      g.lineDashOffset = isBlocked ? 0 : -this.totalTime * 55;
       g.lineCap = 'round';
       g.beginPath();
       g.moveTo(src.x, src.y);
@@ -1814,7 +1880,7 @@ export class TowerWarEngine {
       g.setLineDash([]);
       g.translate(endX, endY);
       g.rotate(ang);
-      g.fillStyle = target?.faction === 'player' ? '#2563eb' : '#1d4ed8';
+      g.fillStyle = arrowColor;
       g.beginPath();
       g.moveTo(8, 0);
       g.lineTo(-9, -8);
@@ -1823,6 +1889,29 @@ export class TowerWarEngine {
       g.closePath();
       g.fill();
       g.restore();
+
+      // Crisp red X badge on the obstructing tower when blocked
+      if (blocker) {
+        g.save();
+        g.translate(blocker.x, blocker.y);
+        g.fillStyle = '#dc2626';
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.arc(0, 0, 14, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 3;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(-5, -5);
+        g.lineTo(5, 5);
+        g.moveTo(5, -5);
+        g.lineTo(-5, 5);
+        g.stroke();
+        g.restore();
+      }
     }
   }
 
@@ -2102,24 +2191,48 @@ export class TowerWarEngine {
     g.textBaseline = 'middle';
     g.fillText(String(shownTroops), 0, t.type === 'factory' ? 4 : 1.5);
 
-    // Outgoing lane capacity pips at bottom rim
+    g.restore();
+
+    // Large, high-contrast outgoing lane capacity indicators centered ABOVE each owned tower
     if (isOwned) {
       const maxL = getTowerMaxLanes(t.level);
       const usedL = this.lanes.filter((l) => l.fromId === t.id).length;
-      const gap = 10;
-      const startX = -((maxL - 1) * gap) / 2;
-      for (let i = 0; i < maxL; i++) {
-        g.fillStyle = i < usedL ? '#ffffff' : 'rgba(15, 23, 42, 0.42)';
-        g.strokeStyle = pal.deep;
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.arc(startX + i * gap, r - 6, 3.6, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      }
-    }
+      const dotR = 5.8;
+      const gap = 16;
+      const rowW = (maxL - 1) * gap + dotR * 2 + 12;
+      const rowH = dotR * 2 + 8;
+      const rowY = t.y - r - 18;
+      const startX = t.x - ((maxL - 1) * gap) / 2;
 
-    g.restore();
+      g.save();
+      // High-contrast backing plate so filled vs empty reads instantly on any terrain
+      g.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.6;
+      this.roundRect(g, t.x - rowW / 2, rowY - rowH / 2, rowW, rowH, rowH / 2);
+      g.fill();
+      g.stroke();
+
+      for (let i = 0; i < maxL; i++) {
+        const isFilled = i < usedL;
+        g.beginPath();
+        g.arc(startX + i * gap, rowY, dotR, 0, Math.PI * 2);
+        if (isFilled) {
+          g.fillStyle = '#ffffff';
+          g.fill();
+          g.strokeStyle = pal.light;
+          g.lineWidth = 1.4;
+          g.stroke();
+        } else {
+          g.fillStyle = 'rgba(15, 23, 42, 0.4)';
+          g.fill();
+          g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          g.lineWidth = 2;
+          g.stroke();
+        }
+      }
+      g.restore();
+    }
 
     // Clear crisp tower-type nameplate directly under every tower — colored by OWNER!
     if (this.mode === 'PLAYING' || this.mode === 'PAUSED') {
@@ -2143,11 +2256,11 @@ export class TowerWarEngine {
       g.restore();
     }
 
-    // Level badge on left shoulder for upgraded towers
+    // Level badge on left shoulder (shifted slightly lower to give generous space to top lane indicators)
     if (t.level >= 2) {
       g.save();
-      const bx = t.x - r * 0.78;
-      const by = t.y - r * 0.78;
+      const bx = t.x - r * 0.9;
+      const by = t.y - r * 0.56;
       g.fillStyle = '#0f172a';
       g.strokeStyle = '#ffffff';
       g.lineWidth = 2;
