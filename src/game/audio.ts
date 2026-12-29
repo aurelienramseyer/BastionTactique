@@ -186,6 +186,15 @@ class SoundEngine {
     this.noiseBurst(0.22, 680, 0.7, 0.14);
   }
 
+  // Deep sharp blast when a hidden mine destroys a unit
+  playMineExplosion() {
+    if (!this.canPlay('mineBoom', 90)) return;
+    this.tone(118, 28, 0.34, 'sawtooth', 0.16);
+    this.tone(78, 24, 0.38, 'sine', 0.24);
+    this.noiseBurst(0.28, 520, 0.65, 0.22);
+    this.noiseBurst(0.12, 1800, 1.2, 0.12, 0.01);
+  }
+
   // Satisfying chord when capturing a tower
   playCapture(byPlayer: boolean) {
     if (!this.canPlay(byPlayer ? 'capP' : 'capE', 140)) return;

@@ -73,6 +73,32 @@ export interface ResourceNode {
   hitFlash: number;
 }
 
+export interface MineDef {
+  id: string;
+  x: number;
+  y: number;
+  triggerRadius?: number;
+}
+
+export interface MinefieldDef {
+  id: string;
+  cx: number;
+  cy: number;
+  count: number;
+  spreadX: number;
+  spreadY: number;
+  triggerRadius?: number;
+}
+
+export interface Mine {
+  id: string;
+  x: number;
+  y: number;
+  triggerRadius: number;
+  armed: boolean;
+  detonatedAt: number;
+}
+
 export interface DecorProp {
   kind: 'tree' | 'rock' | 'bush' | 'monolith';
   x: number;
@@ -123,6 +149,8 @@ export interface LevelDef {
   goldReward: number;
   towers: TowerDef[];
   nodes?: ResourceNodeDef[];
+  mines?: MineDef[];
+  minefields?: MinefieldDef[];
   water?: WaterZone[];
   bridges?: BridgeProp[];
   decor?: DecorProp[];

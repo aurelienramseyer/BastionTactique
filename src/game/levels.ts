@@ -129,6 +129,10 @@ export const LEVELS: LevelDef[] = [
       { id: 'r1', x: 315, y: 130, kind: 'silver', charges: 4, bonus: 4 },
       { id: 'r2', x: 685, y: 475, kind: 'silver', charges: 4, bonus: 4 },
     ],
+    mines: [
+      { id: 'm1', x: 425, y: 230, triggerRadius: 19 },
+      { id: 'm2', x: 575, y: 375, triggerRadius: 19 },
+    ],
     decor: [
       { kind: 'tree', x: 92, y: 115, scale: 1.0, rot: 0.1 },
       { kind: 'tree', x: 100, y: 505, scale: 0.95, rot: 1.2 },
@@ -169,6 +173,13 @@ export const LEVELS: LevelDef[] = [
       { id: 'r1', x: 330, y: 305, kind: 'gold', charges: 3, bonus: 8 },
       { id: 'r2', x: 670, y: 305, kind: 'gold', charges: 3, bonus: 8 },
     ],
+    mines: [
+      { id: 'm1', x: 410, y: 305, triggerRadius: 19 },
+      { id: 'm2', x: 590, y: 305, triggerRadius: 19 },
+    ],
+    minefields: [
+      { id: 'mf1', cx: 500, cy: 210, count: 3, spreadX: 62, spreadY: 18, triggerRadius: 18 },
+    ],
     decor: [
       { kind: 'monolith', x: 240, y: 95, scale: 0.9, rot: 0.1 },
       { kind: 'tree', x: 110, y: 495, scale: 1.0, rot: 0.7 },
@@ -207,6 +218,15 @@ export const LEVELS: LevelDef[] = [
       { id: 'r1', x: 355, y: 145, kind: 'silver', charges: 4, bonus: 4 },
       { id: 'r2', x: 645, y: 145, kind: 'silver', charges: 4, bonus: 4 },
       { id: 'r3', x: 500, y: 372, kind: 'gold', charges: 3, bonus: 8 },
+    ],
+    mines: [
+      { id: 'm1', x: 500, y: 198, triggerRadius: 19 },
+      { id: 'm2', x: 405, y: 292, triggerRadius: 19 },
+      { id: 'm3', x: 595, y: 292, triggerRadius: 19 },
+    ],
+    minefields: [
+      { id: 'mf1', cx: 380, cy: 405, count: 3, spreadX: 46, spreadY: 28, triggerRadius: 18 },
+      { id: 'mf2', cx: 620, cy: 225, count: 3, spreadX: 46, spreadY: 28, triggerRadius: 18 },
     ],
     decor: [
       { kind: 'tree', x: 95, y: 280, scale: 1.05, rot: 0.2 },
@@ -256,6 +276,14 @@ export const LEVELS: LevelDef[] = [
       { id: 'r2', x: 565, y: 135, kind: 'gold', charges: 3, bonus: 8 },
       { id: 'r3', x: 565, y: 465, kind: 'silver', charges: 4, bonus: 4 },
     ],
+    mines: [
+      { id: 'm1', x: 365, y: 215, triggerRadius: 19 },
+      { id: 'm2', x: 365, y: 385, triggerRadius: 19 },
+      { id: 'm3', x: 695, y: 300, triggerRadius: 19 },
+    ],
+    minefields: [
+      { id: 'mf1', cx: 445, cy: 300, count: 4, spreadX: 34, spreadY: 54, triggerRadius: 18 },
+    ],
     decor: [
       { kind: 'monolith', x: 500, y: 80, scale: 0.8, rot: 0 },
       { kind: 'monolith', x: 500, y: 525, scale: 0.8, rot: 0.2 },
@@ -304,6 +332,14 @@ export const LEVELS: LevelDef[] = [
       { id: 'r2', x: 205, y: 465, kind: 'gold', charges: 3, bonus: 8 },
       { id: 'r3', x: 620, y: 470, kind: 'gold', charges: 3, bonus: 8 },
     ],
+    mines: [
+      { id: 'm1', x: 440, y: 300, triggerRadius: 18 },
+      { id: 'm2', x: 560, y: 300, triggerRadius: 18 },
+    ],
+    minefields: [
+      { id: 'mf1', cx: 265, cy: 375, count: 3, spreadX: 44, spreadY: 26, triggerRadius: 18 },
+      { id: 'mf2', cx: 735, cy: 225, count: 3, spreadX: 44, spreadY: 26, triggerRadius: 18 },
+    ],
     decor: [
       { kind: 'tree', x: 100, y: 120, scale: 0.95, rot: 0.5 },
       { kind: 'tree', x: 105, y: 485, scale: 1.05, rot: 1.3 },
@@ -350,6 +386,14 @@ export const LEVELS: LevelDef[] = [
     nodes: [
       { id: 'r1', x: 365, y: 465, kind: 'gold', charges: 3, bonus: 8 },
       { id: 'r2', x: 635, y: 135, kind: 'gold', charges: 3, bonus: 8 },
+    ],
+    mines: [
+      { id: 'm1', x: 295, y: 390, triggerRadius: 19 },
+      { id: 'm2', x: 705, y: 210, triggerRadius: 19 },
+    ],
+    minefields: [
+      { id: 'mf1', cx: 430, cy: 230, count: 3, spreadX: 44, spreadY: 28, triggerRadius: 18 },
+      { id: 'mf2', cx: 570, cy: 370, count: 3, spreadX: 44, spreadY: 28, triggerRadius: 18 },
     ],
     decor: [
       { kind: 'monolith', x: 105, y: 130, scale: 0.85, rot: 0.2 },
@@ -401,6 +445,15 @@ export const LEVELS: LevelDef[] = [
       { id: 'r2', x: 400, y: 385, kind: 'gold', charges: 3, bonus: 8 },
       { id: 'r3', x: 600, y: 215, kind: 'gold', charges: 3, bonus: 8 },
       { id: 'r4', x: 600, y: 385, kind: 'silver', charges: 4, bonus: 4 },
+    ],
+    mines: [
+      { id: 'm1', x: 500, y: 198, triggerRadius: 19 },
+      { id: 'm2', x: 500, y: 402, triggerRadius: 19 },
+    ],
+    minefields: [
+      { id: 'mf1', cx: 385, cy: 130, count: 4, spreadX: 44, spreadY: 22, triggerRadius: 18 },
+      { id: 'mf2', cx: 615, cy: 470, count: 4, spreadX: 44, spreadY: 22, triggerRadius: 18 },
+      { id: 'mf3', cx: 500, cy: 300, count: 2, spreadX: 62, spreadY: 16, triggerRadius: 18 },
     ],
     decor: [
       { kind: 'tree', x: 75, y: 95, scale: 0.9, rot: 0.4 },

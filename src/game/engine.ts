@@ -14,6 +14,7 @@ import {
   HudSnapshot,
   Lane,
   LevelDef,
+  Mine,
   Particle,
   Projectile,
   ResourceNode,
@@ -86,6 +87,7 @@ export class TowerWarEngine {
   // Entities
   private towers: Tower[] = [];
   private nodes: ResourceNode[] = [];
+  private mines: Mine[] = [];
   private lanes: Lane[] = [];
   private units: Unit[] = [];
   private projectiles: Projectile[] = [];
@@ -366,6 +368,55 @@ export class TowerWarEngine {
       pulsePhase: idx * 1.15,
       hitFlash: 0,
     }));
+
+    // Build invisible single mines & clustered minefields (keeping clear of towers/nodes)
+    const builtMines: Mine[] = [];
+    const isSpotClear = (mx: number, my: number) => {
+      for (const t of this.towers) {
+        if (Math.hypot(mx - t.x, my - t.y) < t.radius + 16) return false;
+      }
+      for (const n of this.nodes) {
+        if (Math.hypot(mx - n.x, my - n.y) < n.radius + 12) return false;
+      }
+      return true;
+    };
+    for (const md of def.mines ?? []) {
+      if (isSpotClear(md.x, md.y)) {
+        builtMines.push({
+          id: md.id,
+          x: md.x,
+          y: md.y,
+          triggerRadius: md.triggerRadius ?? 19,
+          armed: true,
+          detonatedAt: -1,
+        });
+      }
+    }
+    for (const mf of def.minefields ?? []) {
+      const count = Math.max(1, mf.count);
+      const r = mf.triggerRadius ?? 18;
+      for (let i = 0; i < count; i++) {
+        let mx = mf.cx;
+        let my = mf.cy;
+        if (count > 1) {
+          const angle = (i / count) * Math.PI * 2 + 0.35;
+          const ringScale = count >= 4 && i % 2 === 1 ? 0.56 : 1.0;
+          mx = mf.cx + Math.cos(angle) * mf.spreadX * ringScale;
+          my = mf.cy + Math.sin(angle) * mf.spreadY * ringScale;
+        }
+        if (isSpotClear(mx, my)) {
+          builtMines.push({
+            id: `${mf.id}_${i}`,
+            x: mx,
+            y: my,
+            triggerRadius: r,
+            armed: true,
+            detonatedAt: -1,
+          });
+        }
+      }
+    }
+    this.mines = builtMines;
 
     this.aiTimerA = def.ai.enemyA?.startingDelay ?? 2.0;
     this.aiTimerB = def.ai.enemyB?.startingDelay ?? 2.5;
@@ -1305,6 +1356,34 @@ export class TowerWarEngine {
         }
       }
 
+      // Hidden mines & minefields: destroy 100% of whichever unit triggers them
+      let hitMine = false;
+      for (const m of this.mines) {
+        if (!m.armed) continue;
+        const hitR = m.triggerRadius + (u.tier >= 4 ? 5 : u.tier === 3 ? 3 : 0);
+        if (Math.hypot(u.x - m.x, u.y - m.y) <= hitR) {
+          m.armed = false;
+          m.detonatedAt = this.totalTime;
+          u.hp = 0;
+          hitMine = true;
+
+          this.spawnRing(m.x, m.y, 34, '#f97316');
+          this.spawnRing(m.x, m.y, 20, '#fef08a');
+          this.spawnBurst(m.x, m.y, '#ef4444', 12, 'spark');
+          this.spawnBurst(m.x, m.y, '#f59e0b', 10, 'triangle');
+          this.spawnBurst(m.x, m.y, '#334155', 8, 'circle');
+          if (this.mode === 'PLAYING') {
+            this.shakeMag = Math.max(this.shakeMag, u.tier >= 4 ? 6.5 : 4.2);
+            soundEngine.playMineExplosion();
+          }
+          break;
+        }
+      }
+      if (hitMine) {
+        this.units.splice(i, 1);
+        continue;
+      }
+
       // Arrived at target rim
       const arriveDist = to.radius / Math.max(60, u.length);
       if (u.t >= 1 - arriveDist * 0.65) {
@@ -1989,6 +2068,9 @@ export class TowerWarEngine {
     // 2. Subtle animated water shimmer ripples
     this.renderWaterShimmer(g);
 
+    // 2b. Subtle scorch craters left behind AFTER hidden mines detonate (armed mines remain 100% invisible)
+    this.renderMineCraters(g);
+
     // 3. Bastion range indicator when hovered or selected
     this.renderRangeHints(g);
 
@@ -2059,6 +2141,39 @@ export class TowerWarEngine {
       }
     }
     g.restore();
+  }
+
+  private renderMineCraters(g: CanvasRenderingContext2D) {
+    for (const m of this.mines) {
+      // Strictly invisible while armed!
+      if (m.armed) continue;
+      const age = Math.max(0, this.totalTime - m.detonatedAt);
+      const fade = Math.max(0.28, 0.85 - age * 0.08);
+      g.save();
+      g.translate(m.x, m.y);
+      g.globalAlpha = fade;
+      // Soft outer blast soot
+      g.fillStyle = '#334155';
+      g.beginPath();
+      g.ellipse(0, 1, 16, 12.5, 0.15, 0, Math.PI * 2);
+      g.fill();
+      // Darker scorched core
+      g.fillStyle = '#0f172a';
+      g.globalAlpha = fade * 0.82;
+      g.beginPath();
+      g.ellipse(0, 0.5, 8.5, 6.5, -0.2, 0, Math.PI * 2);
+      g.fill();
+      // Brief glowing ember ring right after blast
+      if (age < 0.7) {
+        g.strokeStyle = '#f97316';
+        g.globalAlpha = (1 - age / 0.7) * 0.85;
+        g.lineWidth = 2.2;
+        g.beginPath();
+        g.ellipse(0, 0.5, 11, 8.5, 0.15, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.restore();
+    }
   }
 
   private renderRangeHints(g: CanvasRenderingContext2D) {
