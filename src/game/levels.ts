@@ -404,12 +404,12 @@ export const TITLE_DIORAMA_LEVEL: LevelDef = {
   goldReward: 0,
   water: [{ x: 560, y: 505, rx: 140, ry: 55, rot: -0.1 }],
   towers: [
-    { id: 't1', x: 645, y: 175, faction: 'player', type: 'factory', level: 2, troops: 19 },
-    { id: 't2', x: 540, y: 315, faction: 'player', type: 'fortress', level: 2, troops: 16 },
-    { id: 't3', x: 760, y: 365, faction: 'neutral', type: 'normal', level: 1, troops: 8 },
-    { id: 't4', x: 870, y: 185, faction: 'enemyA', type: 'normal', level: 2, troops: 18 },
-    { id: 't5', x: 880, y: 425, faction: 'enemyA', type: 'fortress', level: 1, troops: 14 },
-    { id: 't6', x: 690, y: 455, faction: 'enemyB', type: 'normal', level: 1, troops: 12 },
+    { id: 't1', x: 645, y: 175, faction: 'player', type: 'factory', level: 2, troops: 20 },
+    { id: 't2', x: 540, y: 315, faction: 'player', type: 'fortress', level: 3, troops: 26 },
+    { id: 't3', x: 760, y: 365, faction: 'neutral', type: 'normal', level: 1, troops: 10 },
+    { id: 't4', x: 870, y: 185, faction: 'enemyA', type: 'normal', level: 3, troops: 24 },
+    { id: 't5', x: 880, y: 425, faction: 'enemyA', type: 'fortress', level: 2, troops: 20 },
+    { id: 't6', x: 690, y: 455, faction: 'enemyB', type: 'normal', level: 2, troops: 18 },
   ],
   decor: [
     { kind: 'tree', x: 475, y: 115, scale: 1.1, rot: 0.2 },

@@ -131,10 +131,21 @@ class SoundEngine {
     this.tone(620, 260, 0.09, 'sine', 0.12);
   }
 
-  // Subtle rhythmic pop on unit dispatch
-  playDispatch(isPlayer: boolean) {
+  // Subtle rhythmic pop on unit dispatch (weightier for vehicles & tanks)
+  playDispatch(isPlayer: boolean, tier = 1) {
     if (!this.canPlay(isPlayer ? 'dispP' : 'dispE', isPlayer ? 95 : 190)) return;
-    const base = isPlayer ? 280 + Math.random() * 35 : 210 + Math.random() * 25;
+    if (tier >= 4) {
+      const f = (tier === 5 ? 92 : 118) + Math.random() * 14;
+      this.tone(f, f * 0.56, 0.11, 'triangle', isPlayer ? 0.11 : 0.05);
+      this.noiseBurst(0.06, 520, 1.0, isPlayer ? 0.065 : 0.03);
+      return;
+    }
+    if (tier === 3) {
+      const f = (isPlayer ? 220 : 180) + Math.random() * 25;
+      this.tone(f, f * 1.18, 0.075, 'triangle', isPlayer ? 0.075 : 0.035);
+      return;
+    }
+    const base = isPlayer ? (tier === 2 ? 235 : 280) + Math.random() * 30 : 210 + Math.random() * 25;
     this.tone(base, base * 0.68, 0.055, 'sine', isPlayer ? 0.065 : 0.03);
   }
 

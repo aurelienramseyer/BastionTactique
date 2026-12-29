@@ -139,12 +139,86 @@ export interface Lane {
   curveOffset: number;
 }
 
+export type UnitTier = 1 | 2 | 3 | 4 | 5;
+
+export interface UnitTierInfo {
+  tier: UnitTier;
+  name: string;
+  shortName: string;
+  cost: number;
+  hp: number;
+  speed: number;
+  hitRadius: number;
+  size: number;
+  unlockHint: string;
+}
+
+export const UNIT_TIER_META: Record<UnitTier, UnitTierInfo> = {
+  1: {
+    tier: 1,
+    name: 'Soldat',
+    shortName: 'Soldat',
+    cost: 1,
+    hp: 1,
+    speed: 112,
+    hitRadius: 12.5,
+    size: 8.5,
+    unlockHint: 'Tour Niv. 1',
+  },
+  2: {
+    tier: 2,
+    name: 'Soldat fort',
+    shortName: 'Fort',
+    cost: 2,
+    hp: 2.4,
+    speed: 105,
+    hitRadius: 14.5,
+    size: 10.6,
+    unlockHint: 'Tour Niv. 1–2',
+  },
+  3: {
+    tier: 3,
+    name: 'Voiture',
+    shortName: 'Voiture',
+    cost: 3,
+    hp: 3.6,
+    speed: 138,
+    hitRadius: 16.5,
+    size: 12.6,
+    unlockHint: 'Niv. 2 / Rapide',
+  },
+  4: {
+    tier: 4,
+    name: 'Char',
+    shortName: 'Char',
+    cost: 5,
+    hp: 6.4,
+    speed: 86,
+    hitRadius: 19.5,
+    size: 15,
+    unlockHint: 'Niv. 3 / Bastion',
+  },
+  5: {
+    tier: 5,
+    name: 'Char fort',
+    shortName: 'Char fort',
+    cost: 8,
+    hp: 11,
+    speed: 74,
+    hitRadius: 23,
+    size: 18,
+    unlockHint: 'Tour Niv. 3',
+  },
+};
+
 export interface Unit {
   id: number;
   faction: Faction;
   fromId: string;
   toId: string;
   laneId: string;
+  tier: UnitTier;
+  cost: number;
   t: number;        // 0..1 along path
   speed: number;    // units/sec in world pixels
   length: number;   // total curve length

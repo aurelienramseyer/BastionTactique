@@ -17,6 +17,8 @@ import {
   SaveData,
   Tower,
   Unit,
+  UNIT_TIER_META,
+  UnitTier,
   UpgradeKey,
   WORLD_H,
   WORLD_W,
@@ -988,12 +990,48 @@ export class TowerWarEngine {
     return Math.max(0.32, base);
   }
 
-  private getUnitSpeed(faction: Faction, isHeavy: boolean): number {
-    let spd = isHeavy ? 96 : 112;
+  private getUnitSpeed(faction: Faction, tier: UnitTier): number {
+    let spd = UNIT_TIER_META[tier].speed;
     if (faction === 'player') {
       spd *= 1 + (this.save.upgrades.speed - 1) * 0.09;
     }
     return spd;
+  }
+
+  private selectUnitTier(from: Tower, count: number): UnitTier {
+    const avail = Math.floor(from.troops) - 1;
+    if (avail <= 0) return 1;
+
+    if (from.level === 3) {
+      const heavyTankEvery = from.type === 'fortress' ? 4 : 6;
+      if (count % heavyTankEvery === 0 && avail >= UNIT_TIER_META[5].cost) return 5;
+      if (count % 3 === 0 && avail >= UNIT_TIER_META[4].cost) return 4;
+      if (count % 2 === 0 && avail >= UNIT_TIER_META[3].cost) return 3;
+      if (avail >= UNIT_TIER_META[2].cost) return 2;
+      return 1;
+    }
+
+    if (from.level === 2) {
+      if (
+        (from.type === 'fortress' ? count % 5 === 0 : count % 7 === 0 && from.troops >= 20) &&
+        avail >= UNIT_TIER_META[4].cost
+      ) {
+        return 4;
+      }
+      const carEvery = from.type === 'factory' ? 3 : 4;
+      if (count % carEvery === 0 && avail >= UNIT_TIER_META[3].cost) return 3;
+      if (count % 2 === 0 && avail >= UNIT_TIER_META[2].cost) return 2;
+      return 1;
+    }
+
+    // Level 1 towers deploy soldiers, armored soldiers, and scout cars from Rapide towers
+    if (from.type === 'factory' && count % 5 === 0 && avail >= UNIT_TIER_META[3].cost && from.troops >= 10) {
+      return 3;
+    }
+    if (count % 4 === 0 && avail >= UNIT_TIER_META[2].cost && from.troops >= 6) {
+      return 2;
+    }
+    return 1;
   }
 
   private getArtilleryRange(t: Tower): number {
@@ -1107,10 +1145,11 @@ export class TowerWarEngine {
       if (lane.dispatchTimer <= 0) {
         const minToSend = lane.faction === 'player' ? 2 : 3;
         if (Math.floor(from.troops) >= minToSend) {
-          this.dispatchUnit(from, to, lane);
-          // slightly space out dispatches when a tower has multiple active lanes
+          const sentTier = this.dispatchUnit(from, to, lane);
+          // space out dispatches when a tower has multiple lanes or deploys heavy vehicles
           const outCount = this.lanes.filter((l) => l.fromId === from.id).length;
-          lane.dispatchTimer = this.getDispatchInterval(from) * (1 + (outCount - 1) * 0.25);
+          const tierDelay = sentTier === 5 ? 0.52 : sentTier === 4 ? 0.34 : sentTier === 3 ? 0.14 : 0;
+          lane.dispatchTimer = this.getDispatchInterval(from) * (1 + (outCount - 1) * 0.25) + tierDelay;
         } else {
           lane.dispatchTimer = 0.22;
         }
@@ -1183,19 +1222,22 @@ export class TowerWarEngine {
     }
   }
 
-  private dispatchUnit(from: Tower, to: Tower, lane: Lane) {
+  private dispatchUnit(from: Tower, to: Tower, lane: Lane): UnitTier {
     const serialKey = from.id;
     const count = (this.unitDispatchCounter[serialKey] ?? 0) + 1;
     this.unitDispatchCounter[serialKey] = count;
 
-    const isHeavy = from.level === 3 && count % 5 === 0 && from.troops >= 3;
-    const cost = isHeavy ? 2 : 1;
-    if (from.troops < cost + 0.01) return;
+    const tier = this.selectUnitTier(from, count);
+    const meta = UNIT_TIER_META[tier];
+    const cost = meta.cost;
+    if (from.troops < cost + 0.01) return 1;
+
     from.troops -= cost;
-    from.squash = Math.max(from.squash, isHeavy ? 0.14 : 0.075);
+    from.squash = Math.max(from.squash, tier >= 4 ? 0.16 : tier === 3 ? 0.12 : 0.075);
 
     const len = this.approxLaneLength(from, to, lane.curveOffset);
-    const lateral = (Math.random() - 0.5) * 8;
+    const lateralSpread = tier >= 4 ? 3 : tier === 3 ? 5 : 8.5;
+    const lateral = (Math.random() - 0.5) * lateralSpread;
     const start = this.evalLanePoint(from, to, lane.curveOffset, 0.05);
 
     this.units.push({
@@ -1204,8 +1246,10 @@ export class TowerWarEngine {
       fromId: from.id,
       toId: to.id,
       laneId: lane.id,
+      tier,
+      cost,
       t: Math.min(0.2, (from.radius * 0.7) / Math.max(60, len)),
-      speed: this.getUnitSpeed(from.faction, isHeavy),
+      speed: this.getUnitSpeed(from.faction, tier),
       length: len,
       lateral,
       bobPhase: Math.random() * Math.PI * 2,
@@ -1213,35 +1257,43 @@ export class TowerWarEngine {
       y: start.y,
       angle: Math.atan2(to.y - from.y, to.x - from.x),
       curveOffset: lane.curveOffset,
-      hp: isHeavy ? 2 : 1,
-      maxHp: isHeavy ? 2 : 1,
-      isHeavy,
+      hp: meta.hp,
+      maxHp: meta.hp,
+      isHeavy: tier >= 4,
       flash: 0,
     });
 
-    if (this.mode === 'PLAYING') {
-      soundEngine.playDispatch(from.faction === 'player');
+    if (tier >= 4) {
+      this.spawnBurst(start.x, start.y, '#e2e8f0', tier === 5 ? 6 : 4, 'circle');
     }
+
+    if (this.mode === 'PLAYING') {
+      soundEngine.playDispatch(from.faction === 'player', tier);
+    }
+    return tier;
   }
 
   private resolveUnitArrival(u: Unit, target: Tower) {
     const pal = getFactionPalette(u.faction);
     if (target.faction === u.faction) {
-      // Friendly reinforcement (can push slightly over base cap to help upgrades!)
+      // Friendly reinforcement restores exact troop cost (prevents free-troop inflation)
       const softMax = getTowerMaxTroops(target.type, target.level) + 18;
-      target.troops = Math.min(softMax, target.troops + u.hp);
-      target.squash = Math.max(target.squash, 0.06);
-      this.spawnBurst(u.x, u.y, pal.light, 3, 'circle');
+      target.troops = Math.min(softMax, target.troops + u.cost);
+      target.squash = Math.max(target.squash, u.tier >= 4 ? 0.1 : 0.06);
+      this.spawnBurst(u.x, u.y, pal.light, u.tier >= 3 ? 5 : 3, 'circle');
       return;
     }
 
-    // Attacking enemy or neutral tower
+    // Attacking enemy or neutral tower (higher tiers carry a combat efficiency bonus)
     const defMult = target.faction === 'neutral' ? 1.0 : this.getTowerDefenseMult(target);
     const dmg = u.hp / defMult;
     target.troops -= dmg;
-    target.hitFlash = 0.85;
-    target.squash = Math.max(target.squash, u.isHeavy ? 0.16 : 0.1);
-    this.spawnBurst(u.x, u.y, pal.light, u.isHeavy ? 7 : 4, 'spark');
+    target.hitFlash = u.tier >= 4 ? 1.0 : 0.85;
+    target.squash = Math.max(target.squash, u.tier >= 5 ? 0.2 : u.tier >= 4 ? 0.16 : 0.1);
+    this.spawnBurst(u.x, u.y, pal.light, u.tier >= 4 ? 10 : u.tier === 3 ? 7 : 4, 'spark');
+    if (u.tier >= 4 && this.mode === 'PLAYING') {
+      this.shakeMag = Math.max(this.shakeMag, u.tier === 5 ? 3.2 : 1.8);
+    }
 
     if (this.mode === 'PLAYING') {
       soundEngine.playTowerHit(target.faction === 'player');
@@ -1250,7 +1302,8 @@ export class TowerWarEngine {
     if (target.troops <= 0) {
       const oldFaction = target.faction;
       target.faction = u.faction;
-      target.troops = Math.max(1, Math.round(Math.abs(target.troops) + 1));
+      const cap = getTowerMaxTroops(target.type, target.level);
+      target.troops = Math.min(cap, Math.max(1, Math.round(Math.abs(target.troops) + 1)));
       target.captureFlash = 0;
       target.hitFlash = 0;
       target.squash = 0;
@@ -1285,7 +1338,7 @@ export class TowerWarEngine {
 
         const dx = a.x - b.x;
         const dy = a.y - b.y;
-        const hitDist = a.isHeavy || b.isHeavy ? 15.5 : 12.5;
+        const hitDist = Math.max(UNIT_TIER_META[a.tier].hitRadius, UNIT_TIER_META[b.tier].hitRadius);
         if (dx * dx + dy * dy <= hitDist * hitDist) {
           const minHp = Math.min(a.hp, b.hp);
           a.hp -= minHp;
@@ -1295,9 +1348,13 @@ export class TowerWarEngine {
 
           const mx = (a.x + b.x) / 2;
           const my = (a.y + b.y) / 2;
-          this.spawnBurst(mx, my, '#ffffff', 5, 'spark');
-          this.spawnBurst(mx, my, getFactionPalette(a.faction).light, 3, 'circle');
-          this.spawnBurst(mx, my, getFactionPalette(b.faction).light, 3, 'circle');
+          const heavyHit = a.tier >= 4 || b.tier >= 4;
+          this.spawnBurst(mx, my, '#ffffff', heavyHit ? 8 : 5, 'spark');
+          this.spawnBurst(mx, my, getFactionPalette(a.faction).light, heavyHit ? 5 : 3, 'circle');
+          this.spawnBurst(mx, my, getFactionPalette(b.faction).light, heavyHit ? 5 : 3, 'circle');
+          if (heavyHit && (a.hp <= 0 || b.hp <= 0)) {
+            this.spawnRing(mx, my, 20, '#fbbf24');
+          }
           if (this.mode === 'PLAYING') {
             soundEngine.playClash();
           }
@@ -1774,29 +1831,29 @@ export class TowerWarEngine {
 
       // Colored translucent lane core
       g.strokeStyle = pal.primary;
-      g.globalAlpha = lane.flash > 0 ? 0.5 : 0.28;
+      g.globalAlpha = lane.flash > 0 ? 0.45 : 0.24;
       g.lineWidth = 8.5 + lane.flash * 3;
       g.beginPath();
       g.moveTo(from.x, from.y);
       g.quadraticCurveTo(mid.x, mid.y, to.x, to.y);
       g.stroke();
 
-      // Moving dashed flow chevrons indicating dispatch direction
+      // Subtle moving flow chevrons indicating dispatch direction without crowding units
       const len = this.approxLaneLength(from, to, lane.curveOffset);
-      const spacing = 34;
+      const spacing = 42;
       const steps = Math.max(2, Math.floor(len / spacing));
       const flowOffset = (this.totalTime * 48) % spacing;
 
       g.strokeStyle = pal.primary;
-      g.globalAlpha = lane.faction === 'player' ? 0.78 : 0.56;
-      g.lineWidth = 2.8;
+      g.globalAlpha = lane.faction === 'player' ? 0.30 : 0.22;
+      g.lineWidth = 2.0;
       g.lineCap = 'round';
       g.lineJoin = 'round';
 
       for (let i = 0; i < steps; i++) {
         const dist = i * spacing + flowOffset;
         const t = dist / len;
-        if (t < 0.12 || t > 0.86) continue;
+        if (t < 0.14 || t > 0.86) continue;
         const pt = this.evalLanePoint(from, to, lane.curveOffset, t);
         const nxt = this.evalLanePoint(from, to, lane.curveOffset, Math.min(1, t + 0.03));
         const ang = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
@@ -1804,9 +1861,9 @@ export class TowerWarEngine {
         g.translate(pt.x, pt.y);
         g.rotate(ang);
         g.beginPath();
-        g.moveTo(-4.8, -5.2);
-        g.lineTo(3.6, 0);
-        g.lineTo(-4.8, 5.2);
+        g.moveTo(-4.0, -4.2);
+        g.lineTo(3.0, 0);
+        g.lineTo(-4.0, 4.2);
         g.stroke();
         g.restore();
       }
@@ -1916,43 +1973,253 @@ export class TowerWarEngine {
   }
 
   private renderUnits(g: CanvasRenderingContext2D) {
-    for (const u of this.units) {
+    // Draw lighter infantry first so heavy vehicles & tanks sit crisply on top
+    const ordered = [...this.units].sort((a, b) => a.tier - b.tier);
+    for (const u of ordered) {
       const pal = getFactionPalette(u.faction);
-      const bob = Math.abs(Math.sin(u.bobPhase)) * 2.2;
-      const size = u.isHeavy ? 11.5 : 8.5;
+      const bodyColor = u.flash > 0.3 ? '#ffffff' : pal.primary;
+      const meta = UNIT_TIER_META[u.tier];
+      const size = meta.size;
+      const isVehicle = u.tier >= 3;
+      const bob = isVehicle ? Math.abs(Math.sin(u.bobPhase * 1.4)) * 0.65 : Math.abs(Math.sin(u.bobPhase)) * 2.1;
 
       g.save();
       g.translate(u.x, u.y);
 
-      // Soft ground shadow
-      g.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      // Soft ground shadow scaled to unit footprint
+      g.fillStyle = 'rgba(15, 23, 42, 0.24)';
       g.beginPath();
-      g.ellipse(0, 3.2, size * 0.9, size * 0.55, 0, 0, Math.PI * 2);
+      if (u.tier === 5) {
+        g.ellipse(0, 4.2, size * 1.08, size * 0.72, u.angle, 0, Math.PI * 2);
+      } else if (u.tier === 4) {
+        g.ellipse(0, 3.8, size * 1.0, size * 0.68, u.angle, 0, Math.PI * 2);
+      } else if (u.tier === 3) {
+        g.ellipse(0, 3.4, size * 0.96, size * 0.56, u.angle, 0, Math.PI * 2);
+      } else {
+        g.ellipse(0, 3.2, size * 0.9, size * 0.55, 0, 0, Math.PI * 2);
+      }
       g.fill();
 
-      // Moving unit body
+      // Oriented unit silhouette
+      g.save();
       g.translate(0, -bob);
       g.rotate(u.angle);
 
-      g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.primary;
-      g.strokeStyle = u.isHeavy ? '#fbbf24' : '#ffffff';
-      g.lineWidth = u.isHeavy ? 2.2 : 1.6;
+      if (u.tier === 1) {
+        // === 1. SIMPLE SOLDAT ===
+        g.fillStyle = bodyColor;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.moveTo(size * 1.12, 0);
+        g.quadraticCurveTo(size * 0.1, -size * 0.9, -size * 0.85, -size * 0.6);
+        g.quadraticCurveTo(-size * 1.05, 0, -size * 0.85, size * 0.6);
+        g.quadraticCurveTo(size * 0.1, size * 0.9, size * 1.12, 0);
+        g.closePath();
+        g.fill();
+        g.stroke();
 
-      // Crisp teardrop shield pawn pointing in travel direction
-      g.beginPath();
-      g.moveTo(size * 1.12, 0);
-      g.quadraticCurveTo(size * 0.1, -size * 0.92, -size * 0.85, -size * 0.62);
-      g.quadraticCurveTo(-size * 1.05, 0, -size * 0.85, size * 0.62);
-      g.quadraticCurveTo(size * 0.1, size * 0.92, size * 1.12, 0);
-      g.closePath();
-      g.fill();
-      g.stroke();
+        // Helmet specular dot
+        g.fillStyle = 'rgba(255,255,255,0.5)';
+        g.beginPath();
+        g.arc(size * 0.2, -size * 0.16, size * 0.24, 0, Math.PI * 2);
+        g.fill();
+      } else if (u.tier === 2) {
+        // === 2. SOLDAT FORT (broad armored shoulders + gold rim + chevron) ===
+        // Heavy shoulder pauldrons
+        g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
+        g.strokeStyle = '#fbbf24';
+        g.lineWidth = 1.5;
+        this.roundRect(g, -size * 0.72, -size * 0.86, size * 0.92, size * 1.72, 3.2);
+        g.fill();
+        g.stroke();
 
-      // Specular highlight visor
-      g.fillStyle = 'rgba(255,255,255,0.45)';
-      g.beginPath();
-      g.arc(size * 0.22, -size * 0.18, size * 0.26, 0, Math.PI * 2);
-      g.fill();
+        // Armored front shield torso
+        g.fillStyle = bodyColor;
+        g.strokeStyle = '#fbbf24';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(size * 1.16, 0);
+        g.quadraticCurveTo(size * 0.32, -size * 0.76, -size * 0.62, -size * 0.56);
+        g.lineTo(-size * 0.62, size * 0.56);
+        g.quadraticCurveTo(size * 0.32, size * 0.76, size * 1.16, 0);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        // Crisp white sergeant chevron
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.9;
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(-size * 0.22, -size * 0.3);
+        g.lineTo(size * 0.22, 0);
+        g.lineTo(-size * 0.22, size * 0.3);
+        g.stroke();
+      } else if (u.tier === 3) {
+        // === 3. VOITURE (fast armored scout car / jeep) ===
+        // 4 dark wheels
+        g.fillStyle = '#0f172a';
+        const wxF = size * 0.42;
+        const wxB = -size * 0.62;
+        const wy = size * 0.58;
+        this.roundRect(g, wxF - 3.2, -wy - 2.1, 6.4, 3.6, 1.4);
+        g.fill();
+        this.roundRect(g, wxF - 3.2, wy - 1.5, 6.4, 3.6, 1.4);
+        g.fill();
+        this.roundRect(g, wxB - 3.2, -wy - 2.1, 6.4, 3.6, 1.4);
+        g.fill();
+        this.roundRect(g, wxB - 3.2, wy - 1.5, 6.4, 3.6, 1.4);
+        g.fill();
+
+        // Rounded scout chassis
+        g.fillStyle = bodyColor;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.9;
+        this.roundRect(g, -size * 0.96, -size * 0.58, size * 1.98, size * 1.16, 4.2);
+        g.fill();
+        g.stroke();
+
+        // Front hood stripe
+        g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
+        this.roundRect(g, size * 0.52, -size * 0.44, size * 0.36, size * 0.88, 2);
+        g.fill();
+
+        // Bright windshield glass
+        g.fillStyle = '#e0f2fe';
+        g.strokeStyle = '#1e293b';
+        g.lineWidth = 0.9;
+        this.roundRect(g, size * 0.08, -size * 0.44, size * 0.42, size * 0.88, 1.8);
+        g.fill();
+        g.stroke();
+
+        // Rear roof bar & light turret nub
+        g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
+        this.roundRect(g, -size * 0.72, -size * 0.36, size * 0.62, size * 0.72, 2);
+        g.fill();
+        g.fillStyle = '#fbbf24';
+        g.beginPath();
+        g.arc(-size * 0.35, 0, 2.3, 0, Math.PI * 2);
+        g.fill();
+      } else if (u.tier === 4) {
+        // === 4. CHAR (battle tank with twin treads + rotating turret + cannon barrel) ===
+        // Heavy steel treads
+        g.fillStyle = '#0f172a';
+        this.roundRect(g, -size * 0.96, -size * 0.76, size * 1.82, size * 0.34, 2.2);
+        g.fill();
+        this.roundRect(g, -size * 0.96, size * 0.42, size * 1.82, size * 0.34, 2.2);
+        g.fill();
+        // Subtle tread cleats
+        g.fillStyle = '#334155';
+        for (let tx = -size * 0.78; tx <= size * 0.66; tx += size * 0.36) {
+          g.fillRect(tx, -size * 0.74, 2.2, size * 0.3);
+          g.fillRect(tx, size * 0.44, 2.2, size * 0.3);
+        }
+
+        // Armored hull
+        g.fillStyle = bodyColor;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.9;
+        this.roundRect(g, -size * 0.82, -size * 0.54, size * 1.56, size * 1.08, 3.2);
+        g.fill();
+        g.stroke();
+
+        // Rear engine vents
+        g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
+        g.fillRect(-size * 0.7, -size * 0.36, size * 0.3, size * 0.72);
+
+        // Long steel cannon barrel
+        g.fillStyle = '#1e293b';
+        this.roundRect(g, 0, -2.5, size * 1.32, 5, 1.5);
+        g.fill();
+        g.fillStyle = '#0f172a';
+        g.fillRect(size * 1.12, -3.1, 4, 6.2);
+
+        // Turret dome
+        g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.8;
+        g.beginPath();
+        g.arc(-size * 0.04, 0, size * 0.42, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = bodyColor;
+        g.beginPath();
+        g.arc(-size * 0.04, 0, size * 0.24, 0, Math.PI * 2);
+        g.fill();
+      } else {
+        // === 5. CHAR FORT (heavy dreadnought tank with gold trim + twin cannons) ===
+        // Extra-wide reinforced treads
+        g.fillStyle = '#0f172a';
+        this.roundRect(g, -size * 1.0, -size * 0.82, size * 1.92, size * 0.38, 2.5);
+        g.fill();
+        this.roundRect(g, -size * 1.0, size * 0.44, size * 1.92, size * 0.38, 2.5);
+        g.fill();
+        // Metallic tread links
+        g.fillStyle = '#475569';
+        for (let tx = -size * 0.82; tx <= size * 0.72; tx += size * 0.32) {
+          g.fillRect(tx, -size * 0.79, 2.6, size * 0.32);
+          g.fillRect(tx, size * 0.47, 2.6, size * 0.32);
+        }
+
+        // Armored side skirts with gold border
+        g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
+        g.strokeStyle = '#fbbf24';
+        g.lineWidth = 2.0;
+        this.roundRect(g, -size * 0.88, -size * 0.62, size * 1.72, size * 1.24, 3.6);
+        g.fill();
+        g.stroke();
+
+        // Main hull plate
+        g.fillStyle = bodyColor;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.6;
+        this.roundRect(g, -size * 0.74, -size * 0.46, size * 1.44, size * 0.92, 2.8);
+        g.fill();
+        g.stroke();
+
+        // Twin heavy steel cannon barrels with golden muzzle brakes
+        g.fillStyle = '#0f172a';
+        this.roundRect(g, 0, -5.6, size * 1.32, 4.1, 1.4);
+        g.fill();
+        this.roundRect(g, 0, 1.5, size * 1.32, 4.1, 1.4);
+        g.fill();
+        g.fillStyle = '#f59e0b';
+        g.fillRect(size * 1.12, -6.2, 4.8, 5.2);
+        g.fillRect(size * 1.12, 1.0, 4.8, 5.2);
+
+        // Heavy octagonal turret with golden crown ring
+        g.fillStyle = u.flash > 0.3 ? '#ffffff' : pal.deep;
+        g.strokeStyle = '#fbbf24';
+        g.lineWidth = 2.4;
+        this.drawOctagon(g, -size * 0.06, 0, size * 0.46);
+        g.fill();
+        g.stroke();
+
+        // Turret hatch + star accent
+        g.fillStyle = '#fef08a';
+        g.beginPath();
+        g.arc(-size * 0.06, 0, size * 0.16, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      g.restore();
+
+      // Subtle HP bar ONLY when a multi-HP unit has already taken damage
+      if (u.maxHp > 1 && u.hp < u.maxHp) {
+        const bw = Math.max(18, size * 1.55);
+        const bh = 3.6;
+        const bx = -bw / 2;
+        const by = -size * 0.98 - bob - 6;
+        const ratio = Math.max(0, u.hp / u.maxHp);
+        g.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        this.roundRect(g, bx - 1, by - 1, bw + 2, bh + 2, 2);
+        g.fill();
+        g.fillStyle = pal.light;
+        this.roundRect(g, bx, by, bw * ratio, bh, 1.5);
+        g.fill();
+      }
 
       g.restore();
     }
@@ -2620,9 +2887,9 @@ export class TowerWarEngine {
       }
     }
     for (const u of this.units) {
-      if (u.faction === 'player') playerTroops += u.hp;
-      else if (u.faction === 'enemyA') enemyATroops += u.hp;
-      else if (u.faction === 'enemyB') enemyBTroops += u.hp;
+      if (u.faction === 'player') playerTroops += u.cost;
+      else if (u.faction === 'enemyA') enemyATroops += u.cost;
+      else if (u.faction === 'enemyB') enemyBTroops += u.cost;
     }
 
     const totalPower = Math.max(1, playerTroops + enemyATroops + enemyBTroops);

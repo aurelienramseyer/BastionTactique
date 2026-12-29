@@ -20,6 +20,8 @@ import { LEVELS } from '../game/levels';
 import {
   getUpgradeCost,
   HudSnapshot,
+  UNIT_TIER_META,
+  UnitTier,
   UPGRADE_META,
   UpgradeKey,
 } from '../game/types';
@@ -36,7 +38,7 @@ interface GameHudProps {
   onUpgradeSelected: () => void;
 }
 
-type OverlayPanel = 'none' | 'levels' | 'upgrades';
+type OverlayPanel = 'none' | 'levels' | 'upgrades' | 'units';
 
 function formatTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -115,6 +117,62 @@ const TowerLegendIcons = {
     </svg>
   ),
 };
+
+// Miniature SVG silhouettes matching the 5 canvas unit tiers 1:1
+const UnitTierIcons: Record<UnitTier, React.FC<{ className?: string }>> = {
+  1: ({ className = 'h-6 w-6' }) => (
+    <svg viewBox="0 0 28 28" className={`${className} shrink-0`} aria-hidden="true">
+      <path d="M22,14 Q14,7 7,9 Q5,14 7,19 Q14,21 22,14 Z" fill="#2563eb" stroke="#ffffff" strokeWidth="1.6" />
+      <circle cx="15" cy="12.6" r="1.9" fill="rgba(255,255,255,0.6)" />
+    </svg>
+  ),
+  2: ({ className = 'h-6 w-6' }) => (
+    <svg viewBox="0 0 28 28" className={`${className} shrink-0`} aria-hidden="true">
+      <rect x="6.5" y="6.5" width="9" height="15" rx="2.6" fill="#1e40af" stroke="#fbbf24" strokeWidth="1.6" />
+      <path d="M23.5,14 Q15.5,7.2 8.2,9 L8.2,19 Q15.5,20.8 23.5,14 Z" fill="#2563eb" stroke="#fbbf24" strokeWidth="1.7" />
+      <path d="M12.2,11.4 L16.2,14 L12.2,16.6" fill="none" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  3: ({ className = 'h-6 w-6' }) => (
+    <svg viewBox="0 0 28 28" className={`${className} shrink-0`} aria-hidden="true">
+      <rect x="6.5" y="6.2" width="5" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="16.5" y="6.2" width="5" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="6.5" y="18.6" width="5" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="16.5" y="18.6" width="5" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="4" y="8.6" width="20" height="10.8" rx="3.4" fill="#2563eb" stroke="#ffffff" strokeWidth="1.5" />
+      <rect x="14.5" y="10.2" width="4.4" height="7.6" rx="1.4" fill="#e0f2fe" stroke="#1e293b" strokeWidth="0.9" />
+      <rect x="6.4" y="10.6" width="6.2" height="6.8" rx="1.5" fill="#1e40af" />
+      <circle cx="9.6" cy="14" r="1.9" fill="#fbbf24" />
+    </svg>
+  ),
+  4: ({ className = 'h-6 w-6' }) => (
+    <svg viewBox="0 0 28 28" className={`${className} shrink-0`} aria-hidden="true">
+      <rect x="3.5" y="5.5" width="18" height="4.2" rx="1.6" fill="#0f172a" />
+      <rect x="3.5" y="18.3" width="18" height="4.2" rx="1.6" fill="#0f172a" />
+      <rect x="5" y="8.2" width="15" height="11.6" rx="2.4" fill="#2563eb" stroke="#ffffff" strokeWidth="1.4" />
+      <rect x="12" y="12.2" width="13.5" height="3.6" rx="1" fill="#1e293b" />
+      <rect x="23" y="11.6" width="3.2" height="4.8" rx="0.6" fill="#0f172a" />
+      <circle cx="11.8" cy="14" r="4.6" fill="#1e40af" stroke="#ffffff" strokeWidth="1.5" />
+      <circle cx="11.8" cy="14" r="2.2" fill="#2563eb" />
+    </svg>
+  ),
+  5: ({ className = 'h-6 w-6' }) => (
+    <svg viewBox="0 0 28 28" className={`${className} shrink-0`} aria-hidden="true">
+      <rect x="2.5" y="4.5" width="19" height="4.8" rx="1.8" fill="#0f172a" />
+      <rect x="2.5" y="18.7" width="19" height="4.8" rx="1.8" fill="#0f172a" />
+      <rect x="4" y="7.4" width="16.5" height="13.2" rx="2.6" fill="#1e40af" stroke="#fbbf24" strokeWidth="1.8" />
+      <rect x="5.6" y="9.2" width="13.2" height="9.6" rx="1.8" fill="#2563eb" stroke="#ffffff" strokeWidth="1.1" />
+      <rect x="12" y="9.8" width="13.2" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="12" y="15" width="13.2" height="3.2" rx="1" fill="#0f172a" />
+      <rect x="22.8" y="9.4" width="3.2" height="4" rx="0.6" fill="#f59e0b" />
+      <rect x="22.8" y="14.6" width="3.2" height="4" rx="0.6" fill="#f59e0b" />
+      <polygon points="9.2,8.8 14.2,8.8 16.8,11.4 16.8,16.6 14.2,19.2 9.2,19.2 6.6,16.6 6.6,11.4" fill="#1e40af" stroke="#fbbf24" strokeWidth="1.7" />
+      <circle cx="11.7" cy="14" r="2.2" fill="#fef08a" />
+    </svg>
+  ),
+};
+
+const UNIT_TIERS: UnitTier[] = [1, 2, 3, 4, 5];
 
 export const GameHud: React.FC<GameHudProps> = ({
   snap,
@@ -374,24 +432,39 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* Bottom edge: Clear Tower Type Visual Legend + Contextual Upgrade Action */}
       <div className="flex items-end justify-between gap-4 px-3 pb-2.5 sm:px-5 sm:pb-3">
-        {/* Visual tower-type legend matching canvas silhouettes 1:1 */}
-        <div className="hidden items-center gap-4 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs md:flex">
-          <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            <TowerLegendIcons.caserne />
-            <span>Caserne</span>
-          </span>
-          <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
-          <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            <TowerLegendIcons.rapide />
-            <span>
-              Rapide <span className="font-bold text-amber-700">+40%</span>
+        {/* Visual tower-type legend + compact 5-tier unit strip */}
+        <div className="pointer-events-auto flex items-center gap-2.5">
+          <div className="hidden items-center gap-4 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs md:flex">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <TowerLegendIcons.caserne />
+              <span>Caserne</span>
             </span>
-          </span>
-          <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
-          <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            <TowerLegendIcons.bastion />
-            <span>Bastion canon</span>
-          </span>
+            <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <TowerLegendIcons.rapide />
+              <span>
+                Rapide <span className="font-bold text-amber-700">+40%</span>
+              </span>
+            </span>
+            <span className="h-4 w-px bg-slate-300" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <TowerLegendIcons.bastion />
+              <span>Bastion canon</span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPanel('units')}
+            aria-label="Voir les 5 niveaux d'unités"
+            className="hidden items-center gap-1.5 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-3 py-1.5 text-sm font-bold text-slate-800 shadow-xs transition-colors hover:border-blue-500 hover:bg-white sm:inline-flex"
+          >
+            {UNIT_TIERS.map((tier) => {
+              const Icon = UnitTierIcons[tier];
+              return <Icon key={tier} className="h-6 w-6" />;
+            })}
+            <span className="ml-1 text-xs font-extrabold text-slate-700">5 unités</span>
+          </button>
         </div>
 
         {/* Selected Tower Upgrade CTA */}
@@ -610,6 +683,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           onBuy={onBuyUpgrade}
         />
       )}
+      {panel === 'units' && <UnitsGuideModal onClose={() => setPanel('none')} />}
     </div>
   );
 };
@@ -786,6 +860,74 @@ const UpgradesModal: React.FC<{
                     </>
                   )}
                 </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- 5 Unit Tiers Visual Guide Modal ---
+const UnitsGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  return (
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="panel-enter w-full max-w-xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl font-extrabold text-slate-900">
+              Niveaux des unités
+            </h2>
+            <p className="text-base text-slate-600">
+              Améliorez vos tours pour déployer des unités plus puissantes
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="divide-y divide-slate-200 border-y border-slate-200">
+          {UNIT_TIERS.map((tier) => {
+            const info = UNIT_TIER_META[tier];
+            const Icon = UnitTierIcons[tier];
+            return (
+              <div key={tier} className="flex items-center justify-between gap-4 py-3.5">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-200/70">
+                    <Icon className="h-9 w-9" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                      <span className="text-blue-700 tabular-nums">{tier}.</span>
+                      <span>{info.name}</span>
+                    </div>
+                    <div className="text-sm font-medium text-slate-600">
+                      {info.unlockHint}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 text-right text-sm font-bold tabular-nums">
+                  <div>
+                    <div className="text-slate-900">{info.cost}</div>
+                    <div className="text-xs font-medium text-slate-500">Coût</div>
+                  </div>
+                  <div>
+                    <div className="text-blue-700">{info.hp.toFixed(info.hp % 1 === 0 ? 0 : 1)}</div>
+                    <div className="text-xs font-medium text-slate-500">Force</div>
+                  </div>
+                  <div className="hidden sm:block">
+                    <div className="text-amber-700">{info.speed}</div>
+                    <div className="text-xs font-medium text-slate-500">Vitesse</div>
+                  </div>
+                </div>
               </div>
             );
           })}
