@@ -987,14 +987,14 @@ const LevelSelectModal: React.FC<{
   const chapterMaxStars = levels.length * 3;
 
   return (
-    <div className="fade-enter pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="panel-enter w-full max-w-4xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-5 shadow-xl sm:p-7">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
+      <div className="panel-enter flex max-h-[92dvh] w-full max-w-4xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-4 shadow-xl sm:p-7">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-3 sm:mb-4">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-xl font-extrabold text-slate-900 sm:text-3xl">
               {tr.chooseLevelTitle}
             </h2>
-            <p className="text-sm text-slate-600 sm:text-base">
+            <p className="truncate text-xs text-slate-600 sm:text-base">
               {tr.chooseLevelSub(snap.unlockedLevel, LEVELS.length)}
             </p>
           </div>
@@ -1002,20 +1002,20 @@ const LevelSelectModal: React.FC<{
             type="button"
             onClick={onClose}
             aria-label={tr.closeAria}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 sm:h-11 sm:w-11"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 sm:h-11 sm:w-11"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Chapter navigation bar */}
-        <div className="mb-4 flex items-center gap-2">
+        <div className="mb-3 flex shrink-0 items-center gap-1.5 sm:mb-4 sm:gap-2">
           <button
             type="button"
             disabled={chapter <= 1}
             onClick={() => setChapter((c) => Math.max(1, c - 1))}
             aria-label="Prev"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 sm:h-10 sm:w-10"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -1032,7 +1032,7 @@ const LevelSelectModal: React.FC<{
                   key={ch}
                   type="button"
                   onClick={() => setChapter(ch)}
-                  className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold whitespace-nowrap tabular-nums transition-colors sm:text-sm ${
+                  className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold whitespace-nowrap tabular-nums transition-colors sm:h-10 sm:px-3 sm:text-sm ${
                     active
                       ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
                       : chLocked
@@ -1053,13 +1053,13 @@ const LevelSelectModal: React.FC<{
             disabled={chapter >= totalChapters}
             onClick={() => setChapter((c) => Math.min(totalChapters, c + 1))}
             aria-label="Next"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 sm:h-10 sm:w-10"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-600 tabular-nums sm:text-sm">
+        <div className="mb-2.5 flex shrink-0 items-center justify-between text-xs font-bold text-slate-600 tabular-nums sm:mb-3 sm:text-sm">
           <span>
             {getChapterShortLabel(chapter, snap.language)} ({firstId}–{lastId})
           </span>
@@ -1071,7 +1071,7 @@ const LevelSelectModal: React.FC<{
           </span>
         </div>
 
-        <div className="grid max-h-[56vh] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-5">
+        <div className="grid min-h-0 flex-1 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-5 sm:gap-3">
           {levels.map((lvl) => {
             const unlocked = lvl.id <= snap.unlockedLevel;
             const stars = snap.starsByLevel[lvl.id] ?? 0;
@@ -1133,34 +1133,34 @@ const UpgradesModal: React.FC<{
 }> = ({ snap, onClose, onBuy }) => {
   const tr = TRANSLATIONS[snap.language];
   return (
-    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="panel-enter w-full max-w-xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-3xl font-extrabold text-slate-900">
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
+      <div className="panel-enter flex max-h-[92dvh] w-full max-w-xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-4 shadow-xl sm:p-6">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-2.5 sm:mb-4 sm:gap-4">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-xl font-extrabold leading-tight text-slate-900 sm:text-3xl">
               {tr.upgradesTitle}
             </h2>
-            <p className="text-base text-slate-600">
+            <p className="truncate text-xs font-medium text-slate-600 sm:text-sm">
               {tr.upgradesSub}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-base font-bold text-amber-700 tabular-nums">
-              <Coins className="h-5 w-5" />
-              <span>{tr.goldCount(snap.gold)}</span>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-sm font-extrabold text-amber-700 tabular-nums sm:text-base">
+              <Coins className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              <span>{snap.gold.toLocaleString(snap.language)}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label={tr.closeAria}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 sm:h-10 sm:w-10"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        <div className="divide-y divide-slate-200 border-y border-slate-200">
+        <div className="flex-1 divide-y divide-slate-200 overflow-y-auto border-y border-slate-200 pr-0.5">
           {UPGRADE_KEYS.map((key) => {
             const meta = UPGRADE_META[key];
             const textMeta = tr.upgradeMeta[key];
@@ -1172,55 +1172,70 @@ const UpgradesModal: React.FC<{
             const deltaPct = Math.round((nextBonus - curBonus) * 1000) / 10;
             const capRatio = Math.min(100, Math.round((curBonus / meta.primaryCap) * 1000) / 10);
             const capLabel = formatUpgradePercent(meta.primaryCap);
+            const deltaText =
+              deltaPct < 0.1
+                ? deltaPct.toFixed(2)
+                : Number.isInteger(deltaPct)
+                  ? String(deltaPct)
+                  : deltaPct.toFixed(1);
             const Icon = UPGRADE_ICONS[key];
 
             return (
-              <div key={key} className="flex items-center justify-between gap-4 py-4">
-                <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-200/80 text-slate-900">
-                    <Icon className="h-5.5 w-5.5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-base font-bold text-slate-900">
-                      <span>{textMeta.label}</span>
-                      <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 text-xs font-extrabold text-slate-700 tabular-nums">
-                        {tr.lvlShort(lvl)}
-                      </span>
+              <div key={key} className="py-3 sm:py-3.5">
+                {/* Line 1: Icon + Name + Level Badge + Buy Button */}
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-200/80 text-slate-900 sm:h-11 sm:w-11">
+                      <Icon className="h-5 w-5" />
                     </div>
-                    <div className="text-sm text-slate-600">{textMeta.shortDesc}</div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs font-bold tabular-nums">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-base font-extrabold text-slate-900 sm:text-lg">
+                          {textMeta.label}
+                        </span>
+                        <span className="shrink-0 rounded-md bg-slate-200/90 px-1.5 py-0.5 text-xs font-extrabold text-slate-700 tabular-nums">
+                          {tr.lvlShort(lvl)}
+                        </span>
+                      </div>
+                      <div className="truncate text-xs font-medium text-slate-600 sm:text-sm">
+                        {textMeta.shortDesc}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!canBuy}
+                    onClick={() => onBuy(key)}
+                    className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-sm font-extrabold tabular-nums transition-colors sm:h-11 sm:px-4 sm:text-base ${
+                      canBuy
+                        ? 'bg-amber-500 text-white shadow-xs hover:bg-amber-600'
+                        : 'border border-slate-300 bg-white text-slate-400'
+                    }`}
+                  >
+                    <Coins className="h-4 w-4" />
+                    <span>{cost.toLocaleString(snap.language)}</span>
+                  </button>
+                </div>
+
+                {/* Line 2: Full-width clear bonus line + cap progress bar */}
+                <div className="mt-2 sm:pl-14">
+                  <div className="flex items-center justify-between gap-2 text-sm font-extrabold tabular-nums">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-blue-700">{formatUpgradePercent(curBonus)}</span>
                       <span className="text-slate-400">→</span>
                       <span className="text-emerald-700">{formatUpgradePercent(nextBonus)}</span>
-                      <span className="text-emerald-600">
-                        (+{deltaPct < 0.1 ? deltaPct.toFixed(2) : Number.isInteger(deltaPct) ? deltaPct : deltaPct.toFixed(1)}%)
-                      </span>
-                      <span className="ml-auto text-[11px] font-semibold text-slate-400">
-                        / {capLabel}
-                      </span>
+                      <span className="text-xs font-bold text-emerald-600">(+{deltaText}%)</span>
                     </div>
-                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                      <div
-                        className="h-full rounded-full bg-blue-600 transition-all duration-200"
-                        style={{ width: `${capRatio}%` }}
-                      />
-                    </div>
+                    <span className="text-xs font-semibold text-slate-500">/ {capLabel}</span>
+                  </div>
+                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full bg-blue-600 transition-all duration-200"
+                      style={{ width: `${capRatio}%` }}
+                    />
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  disabled={!canBuy}
-                  onClick={() => onBuy(key)}
-                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-base font-bold tabular-nums transition-colors ${
-                    canBuy
-                      ? 'bg-amber-500 text-white hover:bg-amber-600'
-                      : 'border border-slate-300 bg-white text-slate-400'
-                  }`}
-                >
-                  <Coins className="h-4 w-4" />
-                  <span>{cost.toLocaleString(snap.language)}</span>
-                </button>
               </div>
             );
           })}
@@ -1237,14 +1252,14 @@ const UnitsGuideModal: React.FC<{ language: Language; onClose: () => void }> = (
 }) => {
   const tr = TRANSLATIONS[language];
   return (
-    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="panel-enter w-full max-w-xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-3xl font-extrabold text-slate-900">
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
+      <div className="panel-enter flex max-h-[92dvh] w-full max-w-xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-4 shadow-xl sm:p-6">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-3 sm:mb-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-xl font-extrabold leading-tight text-slate-900 sm:text-3xl">
               {tr.unitsTitle}
             </h2>
-            <p className="text-base text-slate-600">
+            <p className="text-xs font-medium text-slate-600 sm:text-sm">
               {tr.unitsSub}
             </p>
           </div>
@@ -1252,46 +1267,46 @@ const UnitsGuideModal: React.FC<{ language: Language; onClose: () => void }> = (
             type="button"
             onClick={onClose}
             aria-label={tr.closeAria}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 sm:h-10 sm:w-10"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="divide-y divide-slate-200 border-y border-slate-200">
+        <div className="flex-1 divide-y divide-slate-200 overflow-y-auto border-y border-slate-200 pr-0.5">
           {UNIT_TIERS.map((tier) => {
             const info = UNIT_TIER_META[tier];
             const labels = tr.unitNames[tier];
             const Icon = UnitTierIcons[tier];
             return (
-              <div key={tier} className="flex items-center justify-between gap-4 py-3.5">
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-200/70">
-                    <Icon className="h-9 w-9" />
+              <div key={tier} className="flex items-center justify-between gap-2.5 py-2.5 sm:gap-4 sm:py-3.5">
+                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-200/70 sm:h-12 sm:w-12">
+                    <Icon className="h-7 w-7 sm:h-9 sm:w-9" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2 text-base font-extrabold text-slate-900">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900 sm:text-base">
                       <span className="text-blue-700 tabular-nums">{tier}.</span>
-                      <span>{labels.name}</span>
+                      <span className="truncate">{labels.name}</span>
                     </div>
-                    <div className="text-sm font-medium text-slate-600">
+                    <div className="truncate text-xs font-medium text-slate-600 sm:text-sm">
                       {labels.unlockHint}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3.5 text-right text-sm font-bold tabular-nums">
+                <div className="flex shrink-0 items-center gap-2.5 text-right text-xs font-bold tabular-nums sm:gap-3.5 sm:text-sm">
                   <div>
                     <div className="text-emerald-700">±{info.towerImpact}</div>
-                    <div className="text-xs font-medium text-slate-500">{tr.colTower}</div>
+                    <div className="text-[11px] font-medium text-slate-500 sm:text-xs">{tr.colTower}</div>
                   </div>
                   <div>
                     <div className="text-slate-900">{info.cost}</div>
-                    <div className="text-xs font-medium text-slate-500">{tr.colCost}</div>
+                    <div className="text-[11px] font-medium text-slate-500 sm:text-xs">{tr.colCost}</div>
                   </div>
                   <div>
                     <div className="text-blue-700">{info.hp.toFixed(info.hp % 1 === 0 ? 0 : 1)}</div>
-                    <div className="text-xs font-medium text-slate-500">{tr.colPower}</div>
+                    <div className="text-[11px] font-medium text-slate-500 sm:text-xs">{tr.colPower}</div>
                   </div>
                   <div className="hidden sm:block">
                     <div className="text-amber-700">{info.speed}</div>

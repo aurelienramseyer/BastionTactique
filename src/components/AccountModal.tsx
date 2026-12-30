@@ -95,9 +95,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   return (
-    <div className="fade-enter pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]">
-      <div className="panel-enter w-full max-w-md rounded-2xl border border-slate-300 bg-[#f8faf7] p-6 shadow-xl sm:p-7">
-        <div className="mb-5 flex items-start justify-between gap-3">
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-900/45 p-2.5 backdrop-blur-[2px] sm:p-4">
+      <div className="panel-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-300 bg-[#f8faf7] p-4 shadow-xl sm:p-7">
+        <div className="mb-4 flex items-start justify-between gap-3 sm:mb-5">
           <div className="min-w-0">
             {required && (
               <div className="mb-1 text-xs font-extrabold uppercase tracking-[0.18em] text-blue-600">

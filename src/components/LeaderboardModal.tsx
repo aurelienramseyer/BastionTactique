@@ -37,28 +37,28 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   }, [load]);
 
   return (
-    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="panel-enter flex max-h-[85vh] w-full max-w-xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-              <Trophy className="h-6 w-6" />
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
+      <div className="panel-enter flex max-h-[92dvh] w-full max-w-xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-4 shadow-xl sm:p-7">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-2.5 sm:mb-5 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 sm:h-11 sm:w-11">
+              <Trophy className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
-            <div>
-              <h2 className="font-display text-3xl font-extrabold text-slate-900">
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-xl font-extrabold leading-tight text-slate-900 sm:text-3xl">
                 {tr.lbTitle}
               </h2>
-              <p className="text-sm font-medium text-slate-600">{tr.lbSub}</p>
+              <p className="truncate text-xs font-medium text-slate-600 sm:text-sm">{tr.lbSub}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => void load()}
               disabled={loading}
               aria-label={tr.lbRefreshBtn}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 disabled:opacity-50"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 disabled:opacity-50 sm:h-10 sm:w-10"
             >
               <RefreshCw className={`h-4.5 w-4.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -66,7 +66,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={tr.closeAria}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 sm:h-10 sm:w-10"
             >
               <X className="h-5 w-5" />
             </button>
@@ -97,10 +97,10 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 border-b border-slate-200 bg-slate-100 text-xs font-bold uppercase tracking-wide text-slate-600">
                 <tr>
-                  <th className="w-12 px-4 py-3 text-center">{tr.lbColRank}</th>
-                  <th className="px-3 py-3">{tr.lbColPlayer}</th>
-                  <th className="px-3 py-3 text-right">{tr.lbColLevel}</th>
-                  <th className="px-4 py-3 text-right">{tr.lbColStars}</th>
+                  <th className="w-10 px-2.5 py-2.5 text-center sm:w-12 sm:px-4 sm:py-3">{tr.lbColRank}</th>
+                  <th className="px-2 py-2.5 sm:px-3 sm:py-3">{tr.lbColPlayer}</th>
+                  <th className="px-2 py-2.5 text-right sm:px-3 sm:py-3">{tr.lbColLevel}</th>
+                  <th className="px-2.5 py-2.5 text-right sm:px-4 sm:py-3">{tr.lbColStars}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -120,25 +120,25 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       key={row.uid}
                       className={isMe ? 'bg-blue-50/90 font-bold' : 'hover:bg-slate-50'}
                     >
-                      <td className={`px-4 py-3 text-center font-display text-base font-extrabold tabular-nums ${rankColor}`}>
+                      <td className={`px-2.5 py-2.5 text-center font-display text-sm font-extrabold tabular-nums sm:px-4 sm:py-3 sm:text-base ${rankColor}`}>
                         {rank}
                       </td>
-                      <td className="px-3 py-3 font-bold text-slate-900">
-                        <div className="flex items-center gap-2">
+                      <td className="px-2 py-2.5 font-bold text-slate-900 sm:px-3 sm:py-3">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
                           <span className="truncate">{row.username}</span>
                           {isMe && (
-                            <span className="rounded-md bg-blue-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                            <span className="shrink-0 rounded-md bg-blue-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
                               {tr.lbYouBadge}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-right font-extrabold text-blue-700 tabular-nums">
+                      <td className="px-2 py-2.5 text-right font-extrabold text-blue-700 tabular-nums sm:px-3 sm:py-3">
                         {tr.lvlShort(row.unlockedLevel)}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums">
+                      <td className="px-2.5 py-2.5 text-right tabular-nums sm:px-4 sm:py-3">
                         <span className="inline-flex items-center justify-end gap-1 font-extrabold text-slate-900">
-                          <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500 sm:h-4 sm:w-4" />
                           <span>{row.totalStars}</span>
                         </span>
                       </td>
