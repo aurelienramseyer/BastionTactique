@@ -259,6 +259,18 @@ export class TowerWarEngine {
     this.emitSnapshot();
   }
 
+  applyExternalSave(save: SaveData) {
+    this.save = {
+      ...save,
+      upgrades: { ...save.upgrades },
+      starsByLevel: { ...save.starsByLevel },
+      bestTimeByLevel: { ...save.bestTimeByLevel },
+    };
+    soundEngine.setMuted(this.save.muted);
+    this.activeLevelId = Math.min(this.save.unlockedLevel, LEVELS.length);
+    this.emitSnapshot();
+  }
+
   resetCampaign() {
     soundEngine.unlock();
     const fresh = getDefaultSave();

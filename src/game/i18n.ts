@@ -74,6 +74,47 @@ export interface TranslationPack {
   cancelBtn: string;
   resourceGold: string;
   resourceSilver: string;
+  accountBtn: string;
+  leaderboardBtn: string;
+  authTitleLogin: string;
+  authTitleSignup: string;
+  authTabLogin: string;
+  authTabSignup: string;
+  authSubtitle: string;
+  authUsernameLabel: string;
+  authUsernamePlaceholder: string;
+  authPasswordLabel: string;
+  authPasswordPlaceholder: string;
+  authSubmitLogin: string;
+  authSubmitSignup: string;
+  authLoading: string;
+  authShowPwd: string;
+  authHidePwd: string;
+  authLoggedTitle: string;
+  authConnectedAs: string;
+  authProgressLine: (lvl: number, stars: number, gold: number) => string;
+  authSyncSaved: string;
+  authSyncing: string;
+  authSyncError: string;
+  authLogoutBtn: string;
+  authErrInvalidUsername: string;
+  authErrWeakPassword: string;
+  authErrInvalidCreds: string;
+  authErrUsernameTaken: string;
+  authErrProviderDisabled: string;
+  authErrTooManyRequests: string;
+  authErrGeneric: string;
+  lbTitle: string;
+  lbSub: string;
+  lbColRank: string;
+  lbColPlayer: string;
+  lbColLevel: string;
+  lbColStars: string;
+  lbEmpty: string;
+  lbLoading: string;
+  lbError: string;
+  lbYouBadge: string;
+  lbRefreshBtn: string;
   upgradeMeta: Record<'production' | 'defense' | 'speed' | 'artillery', { label: string; shortDesc: string }>;
   unitNames: Record<1 | 2 | 3 | 4 | 5, { name: string; unlockHint: string }>;
   levelMeta: Record<number, { name: string; subtitle: string }>;
@@ -154,6 +195,48 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     cancelBtn: 'Annuler',
     resourceGold: 'OR',
     resourceSilver: 'ARGENT',
+    accountBtn: 'Compte',
+    leaderboardBtn: 'Classement',
+    authTitleLogin: 'Connexion joueur',
+    authTitleSignup: 'Créer un compte',
+    authTabLogin: 'Connexion',
+    authTabSignup: 'Inscription',
+    authSubtitle: 'Sauvegardez votre niveau, vos étoiles et tous vos upgrades pour reprendre plus tard.',
+    authUsernameLabel: 'Nom d’utilisateur',
+    authUsernamePlaceholder: 'ex. aurelien_92',
+    authPasswordLabel: 'Mot de passe',
+    authPasswordPlaceholder: '6 caractères minimum',
+    authSubmitLogin: 'Se connecter',
+    authSubmitSignup: 'Créer et sauvegarder',
+    authLoading: 'Chargement…',
+    authShowPwd: 'Afficher',
+    authHidePwd: 'Masquer',
+    authLoggedTitle: 'Mon compte',
+    authConnectedAs: 'Connecté en tant que',
+    authProgressLine: (lvl, stars, gold) => `Niveau ${lvl} · ${stars} étoiles · ${gold} Or`,
+    authSyncSaved: 'Progression synchronisée',
+    authSyncing: 'Synchronisation…',
+    authSyncError: 'Sync hors ligne — sauvegarde locale active',
+    authLogoutBtn: 'Se déconnecter',
+    authErrInvalidUsername: '3 à 24 caractères (lettres, chiffres, _ ou - uniquement).',
+    authErrWeakPassword: 'Le mot de passe doit contenir au moins 6 caractères.',
+    authErrInvalidCreds: 'Nom d’utilisateur ou mot de passe incorrect.',
+    authErrUsernameTaken: 'Ce nom d’utilisateur est déjà utilisé.',
+    authErrProviderDisabled:
+      'La connexion par mot de passe n’est pas encore activée dans la console Firebase (Authentication → Sign-in method → Email/Password).',
+    authErrTooManyRequests: 'Trop de tentatives. Réessayez dans quelques instants.',
+    authErrGeneric: 'Connexion impossible pour le moment. Réessayez.',
+    lbTitle: 'Classement',
+    lbSub: 'Classés par niveau atteint, puis par nombre d’étoiles',
+    lbColRank: '#',
+    lbColPlayer: 'Joueur',
+    lbColLevel: 'Niveau',
+    lbColStars: 'Étoiles',
+    lbEmpty: 'Aucun joueur classé pour le moment. Connectez-vous pour ouvrir le tableau !',
+    lbLoading: 'Chargement du classement…',
+    lbError: 'Impossible de charger le classement.',
+    lbYouBadge: 'Vous',
+    lbRefreshBtn: 'Actualiser',
     upgradeMeta: {
       production: {
         label: 'Recrutement',
@@ -264,6 +347,48 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     cancelBtn: 'Abbrechen',
     resourceGold: 'GOLD',
     resourceSilver: 'SILBER',
+    accountBtn: 'Konto',
+    leaderboardBtn: 'Rangliste',
+    authTitleLogin: 'Anmelden',
+    authTitleSignup: 'Konto erstellen',
+    authTabLogin: 'Login',
+    authTabSignup: 'Registrieren',
+    authSubtitle: 'Speichere dein Level, deine Sterne und alle Upgrades für später.',
+    authUsernameLabel: 'Benutzername',
+    authUsernamePlaceholder: 'z. B. max_taktik',
+    authPasswordLabel: 'Passwort',
+    authPasswordPlaceholder: 'Mindestens 6 Zeichen',
+    authSubmitLogin: 'Anmelden',
+    authSubmitSignup: 'Erstellen & speichern',
+    authLoading: 'Lädt…',
+    authShowPwd: 'Zeigen',
+    authHidePwd: 'Verbergen',
+    authLoggedTitle: 'Mein Konto',
+    authConnectedAs: 'Angemeldet als',
+    authProgressLine: (lvl, stars, gold) => `Level ${lvl} · ${stars} Sterne · ${gold} Gold`,
+    authSyncSaved: 'Fortschritt synchronisiert',
+    authSyncing: 'Synchronisiert…',
+    authSyncError: 'Offline — lokal gespeichert',
+    authLogoutBtn: 'Abmelden',
+    authErrInvalidUsername: '3 bis 24 Zeichen (nur Buchstaben, Zahlen, _ oder -).',
+    authErrWeakPassword: 'Das Passwort muss mindestens 6 Zeichen lang sein.',
+    authErrInvalidCreds: 'Benutzername oder Passwort falsch.',
+    authErrUsernameTaken: 'Dieser Benutzername ist bereits vergeben.',
+    authErrProviderDisabled:
+      'Passwort-Login ist in der Firebase Console noch nicht aktiviert (Authentication → Sign-in method → Email/Password).',
+    authErrTooManyRequests: 'Zu viele Versuche. Bitte kurz warten.',
+    authErrGeneric: 'Anmeldung derzeit nicht möglich.',
+    lbTitle: 'Rangliste',
+    lbSub: 'Sortiert nach erreichtem Level und dann nach Sternen',
+    lbColRank: '#',
+    lbColPlayer: 'Spieler',
+    lbColLevel: 'Level',
+    lbColStars: 'Sterne',
+    lbEmpty: 'Noch keine Spieler in der Rangliste.',
+    lbLoading: 'Rangliste wird geladen…',
+    lbError: 'Rangliste konnte nicht geladen werden.',
+    lbYouBadge: 'Du',
+    lbRefreshBtn: 'Aktualisieren',
     upgradeMeta: {
       production: {
         label: 'Rekrutierung',
@@ -374,6 +499,48 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     cancelBtn: 'Cancel',
     resourceGold: 'GOLD',
     resourceSilver: 'SILVER',
+    accountBtn: 'Account',
+    leaderboardBtn: 'Ranking',
+    authTitleLogin: 'Player sign in',
+    authTitleSignup: 'Create account',
+    authTabLogin: 'Sign in',
+    authTabSignup: 'Sign up',
+    authSubtitle: 'Save your level progress, stars, and all purchased upgrades to resume anytime.',
+    authUsernameLabel: 'Username',
+    authUsernamePlaceholder: 'e.g. commander_42',
+    authPasswordLabel: 'Password',
+    authPasswordPlaceholder: 'At least 6 characters',
+    authSubmitLogin: 'Sign in',
+    authSubmitSignup: 'Create & save',
+    authLoading: 'Loading…',
+    authShowPwd: 'Show',
+    authHidePwd: 'Hide',
+    authLoggedTitle: 'My account',
+    authConnectedAs: 'Signed in as',
+    authProgressLine: (lvl, stars, gold) => `Level ${lvl} · ${stars} stars · ${gold} Gold`,
+    authSyncSaved: 'Progress synced',
+    authSyncing: 'Syncing…',
+    authSyncError: 'Offline — local save active',
+    authLogoutBtn: 'Sign out',
+    authErrInvalidUsername: '3 to 24 characters (letters, numbers, _ or - only).',
+    authErrWeakPassword: 'Password must be at least 6 characters long.',
+    authErrInvalidCreds: 'Incorrect username or password.',
+    authErrUsernameTaken: 'That username is already taken.',
+    authErrProviderDisabled:
+      'Email/Password login is not enabled yet in Firebase Console (Authentication → Sign-in method → Email/Password).',
+    authErrTooManyRequests: 'Too many attempts. Please wait a moment.',
+    authErrGeneric: 'Unable to sign in right now. Please try again.',
+    lbTitle: 'Leaderboard',
+    lbSub: 'Ranked by level reached, then total stars earned',
+    lbColRank: '#',
+    lbColPlayer: 'Player',
+    lbColLevel: 'Level',
+    lbColStars: 'Stars',
+    lbEmpty: 'No ranked players yet. Sign in to claim the first spot!',
+    lbLoading: 'Loading leaderboard…',
+    lbError: 'Unable to load leaderboard.',
+    lbYouBadge: 'You',
+    lbRefreshBtn: 'Refresh',
     upgradeMeta: {
       production: {
         label: 'Recruitment',

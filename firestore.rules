@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(name) {
+      return name is string
+        && name.size() >= 3
+        && name.size() <= 24
+        && name.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUpgradeLevel(v) {
+      return v is int && v >= 1 && v <= 5;
+    }
+
+    function isValidUpgradesMap(u) {
+      return u is map
+        && u.keys().hasAll(['production', 'defense', 'speed', 'artillery'])
+        && u.keys().hasOnly(['production', 'defense', 'speed', 'artillery'])
+        && isValidUpgradeLevel(u.production)
+        && isValidUpgradeLevel(u.defense)
+        && isValidUpgradeLevel(u.speed)
+        && isValidUpgradeLevel(u.artillery);
+    }
+
+    function isValidPlayerSave(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'uid',
+          'username',
+          'unlockedLevel',
+          'highestCompletedLevel',
+          'starsByLevel',
+          'bestTimeByLevel',
+          'totalStars',
+          'gold',
+          'upgrades',
+          'muted',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'unlockedLevel',
+          'highestCompletedLevel',
+          'starsByLevel',
+          'bestTimeByLevel',
+          'totalStars',
+          'gold',
+          'upgrades',
+          'muted',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && data.unlockedLevel is int
+        && data.unlockedLevel >= 1
+        && data.unlockedLevel <= 8
+        && data.highestCompletedLevel is int
+        && data.highestCompletedLevel >= 0
+        && data.highestCompletedLevel <= 8
+        && data.starsByLevel is map
+        && data.starsByLevel.size() <= 8
+        && data.bestTimeByLevel is map
+        && data.bestTimeByLevel.size() <= 8
+        && data.totalStars is int
+        && data.totalStars >= 0
+        && data.totalStars <= 24
+        && data.gold is int
+        && data.gold >= 0
+        && data.gold <= 1000000
+        && isValidUpgradesMap(data.upgrades)
+        && data.muted is bool
+        && data.language is string
+        && data.language in ['fr', 'de', 'en']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'uid',
+          'username',
+          'unlockedLevel',
+          'highestCompletedLevel',
+          'totalStars',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'unlockedLevel',
+          'highestCompletedLevel',
+          'totalStars',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && data.unlockedLevel is int
+        && data.unlockedLevel >= 1
+        && data.unlockedLevel <= 8
+        && data.highestCompletedLevel is int
+        && data.highestCompletedLevel >= 0
+        && data.highestCompletedLevel <= 8
+        && data.totalStars is int
+        && data.totalStars >= 0
+        && data.totalStars <= 24
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Private Owner-Only Full Save ---
+    match /playerSaves/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId;
+
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidPlayerSave(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidPlayerSave(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'unlockedLevel',
+          'highestCompletedLevel',
+          'starsByLevel',
+          'bestTimeByLevel',
+          'totalStars',
+          'gold',
+          'upgrades',
+          'muted',
+          'language',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // --- Public PII-Free Leaderboard ---
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId)
+        && existing().isPublic == true;
+
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/playerSaves/$(userId));
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'unlockedLevel',
+          'highestCompletedLevel',
+          'totalStars',
+          'updatedAt'
+        ])
+        && existsAfter(/databases/$(database)/documents/playerSaves/$(userId));
+
+      allow delete: if false;
+    }
+  }
+}

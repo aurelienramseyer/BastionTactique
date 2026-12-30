@@ -11,11 +11,14 @@ import {
   RotateCcw,
   Shield,
   Star,
+  Trophy,
+  User,
   Volume2,
   VolumeX,
   X,
   Zap,
 } from 'lucide-react';
+import { AuthSession } from '../game/cloudService';
 import { Language, LANGUAGES, TRANSLATIONS } from '../game/i18n';
 import { LEVELS } from '../game/levels';
 import {
@@ -26,9 +29,13 @@ import {
   UPGRADE_META,
   UpgradeKey,
 } from '../game/types';
+import { AccountModal, SyncState } from './AccountModal';
+import { LeaderboardModal } from './LeaderboardModal';
 
 interface GameHudProps {
   snap: HudSnapshot;
+  session: AuthSession | null;
+  syncState: SyncState;
   onStartLevel: (levelId?: number) => void;
   onRestart: () => void;
   onNextLevel: () => void;
@@ -39,9 +46,12 @@ interface GameHudProps {
   onResetCampaign: () => void;
   onBuyUpgrade: (key: UpgradeKey) => void;
   onUpgradeSelected: () => void;
+  onLogin: (username: string, password: string) => Promise<void>;
+  onSignup: (username: string, password: string) => Promise<void>;
+  onLogout: () => Promise<void>;
 }
 
-type OverlayPanel = 'none' | 'levels' | 'upgrades' | 'units';
+type OverlayPanel = 'none' | 'levels' | 'upgrades' | 'units' | 'account' | 'leaderboard';
 
 function formatTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -210,6 +220,8 @@ const LanguageSwitcher: React.FC<{
 
 export const GameHud: React.FC<GameHudProps> = ({
   snap,
+  session,
+  syncState,
   onStartLevel,
   onRestart,
   onNextLevel,
@@ -220,6 +232,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   onResetCampaign,
   onBuyUpgrade,
   onUpgradeSelected,
+  onLogin,
+  onSignup,
+  onLogout,
 }) => {
   const [panel, setPanel] = useState<OverlayPanel>('none');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -246,14 +261,34 @@ export const GameHud: React.FC<GameHudProps> = ({
   if (snap.mode === 'TITLE') {
     return (
       <div className="pointer-events-none fixed inset-0 flex flex-col justify-between p-6 md:p-10 lg:p-14">
-        {/* Top-right language, gold & audio controls */}
-        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-3.5">
+        {/* Top-right account, leaderboard, language, gold & audio controls */}
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setPanel('leaderboard')}
+            className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-[#f8faf7] px-3.5 text-sm font-bold text-slate-800 shadow-xs transition-colors hover:border-amber-400 hover:bg-white hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          >
+            <Trophy className="h-4.5 w-4.5 text-amber-600" />
+            <span className="hidden sm:inline">{tr.leaderboardBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanel('account')}
+            className={`inline-flex h-11 max-w-[190px] items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-bold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+              session
+                ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100'
+                : 'border-slate-300 bg-[#f8faf7] text-slate-800 hover:bg-white hover:text-slate-950'
+            }`}
+          >
+            <User className={`h-4.5 w-4.5 shrink-0 ${session ? 'text-blue-600' : 'text-slate-600'}`} />
+            <span className="truncate">{session ? session.username : tr.accountBtn}</span>
+          </button>
           <LanguageSwitcher
             value={snap.language}
             ariaLabel={tr.languageAria}
             onChange={onSetLanguage}
           />
-          <div className="flex items-center gap-2 text-lg font-bold text-slate-900 tabular-nums">
+          <div className="flex items-center gap-2 px-1 text-lg font-bold text-slate-900 tabular-nums">
             <Coins className="h-5 w-5 text-amber-600" />
             <span>{tr.goldCount(snap.gold)}</span>
           </div>
@@ -400,7 +435,7 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         </div>
 
-        {/* Sub-panels (Levels / Armory) */}
+        {/* Sub-panels (Levels / Armory / Account / Leaderboard) */}
         {panel === 'levels' && (
           <LevelSelectModal
             snap={snap}
@@ -413,6 +448,25 @@ export const GameHud: React.FC<GameHudProps> = ({
             snap={snap}
             onClose={() => setPanel('none')}
             onBuy={onBuyUpgrade}
+          />
+        )}
+        {panel === 'account' && (
+          <AccountModal
+            language={snap.language}
+            snap={snap}
+            session={session}
+            syncState={syncState}
+            onClose={() => setPanel('none')}
+            onLogin={onLogin}
+            onSignup={onSignup}
+            onLogout={onLogout}
+          />
+        )}
+        {panel === 'leaderboard' && (
+          <LeaderboardModal
+            language={snap.language}
+            session={session}
+            onClose={() => setPanel('none')}
           />
         )}
       </div>
@@ -624,6 +678,24 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <Shield className="h-5 w-5 text-amber-600" />
                 <span>{tr.defensesWithGold(snap.gold)}</span>
               </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPanel('leaderboard')}
+                  className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+                >
+                  <Trophy className="h-4 w-4 text-amber-600" />
+                  <span>{tr.leaderboardBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPanel('account')}
+                  className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50"
+                >
+                  <User className={`h-4 w-4 shrink-0 ${session ? 'text-blue-600' : 'text-slate-600'}`} />
+                  <span className="truncate">{session ? session.username : tr.accountBtn}</span>
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={onReturnTitle}
@@ -754,6 +826,14 @@ export const GameHud: React.FC<GameHudProps> = ({
                   <span>{tr.replayBtn}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setPanel('leaderboard')}
+                className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition-colors hover:border-amber-400 hover:bg-slate-50"
+              >
+                <Trophy className="h-4 w-4 text-amber-600" />
+                <span>{tr.leaderboardBtn}</span>
+              </button>
             </div>
           </div>
         </div>
@@ -804,7 +884,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       )}
 
-      {/* Upgrades drawer accessible from Pause / Victory / Defeat */}
+      {/* Upgrades / Units / Account / Leaderboard drawers accessible from active screens */}
       {panel === 'upgrades' && (
         <UpgradesModal
           snap={snap}
@@ -814,6 +894,25 @@ export const GameHud: React.FC<GameHudProps> = ({
       )}
       {panel === 'units' && (
         <UnitsGuideModal language={snap.language} onClose={() => setPanel('none')} />
+      )}
+      {panel === 'account' && (
+        <AccountModal
+          language={snap.language}
+          snap={snap}
+          session={session}
+          syncState={syncState}
+          onClose={() => setPanel('none')}
+          onLogin={onLogin}
+          onSignup={onSignup}
+          onLogout={onLogout}
+        />
+      )}
+      {panel === 'leaderboard' && (
+        <LeaderboardModal
+          language={snap.language}
+          session={session}
+          onClose={() => setPanel('none')}
+        />
       )}
     </div>
   );
