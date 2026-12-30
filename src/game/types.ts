@@ -144,6 +144,8 @@ export interface LevelDef {
   id: number;
   name: string;
   subtitle: string;
+  localizedNames?: Record<'fr' | 'de' | 'en', string>;
+  localizedSubtitles?: Record<'fr' | 'de' | 'en', string>;
   theme: ThemePalette;
   parTime: number; // seconds for 3 stars
   goldReward: number;

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   ArrowUp,
+  ChevronLeft,
+  ChevronRight,
   Coins,
   Crosshair,
   Footprints,
@@ -20,7 +22,15 @@ import {
 } from 'lucide-react';
 import { AuthSession } from '../game/cloudService';
 import { Language, LANGUAGES, TRANSLATIONS } from '../game/i18n';
-import { LEVELS } from '../game/levels';
+import {
+  getChapterCount,
+  getChapterForLevel,
+  getChapterShortLabel,
+  getLevelById,
+  getLevelDisplayName,
+  getLevelsInChapter,
+  LEVELS,
+} from '../game/levels';
 import {
   formatUpgradePercent,
   getUpgradeBonus,
@@ -243,7 +253,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   const [panel, setPanel] = useState<OverlayPanel>('none');
   const [confirmReset, setConfirmReset] = useState(false);
   const tr = TRANSLATIONS[snap.language];
-  const activeLevelName = tr.levelMeta[snap.levelId]?.name ?? snap.levelName;
+  const activeLevelName = getLevelDisplayName(getLevelById(snap.levelId), snap.language);
 
   // Enforce mandatory sign-in before accessing the game or menus
   if (!authReady) {
@@ -961,22 +971,30 @@ export const GameHud: React.FC<GameHudProps> = ({
   );
 };
 
-// --- Level Selection Modal ---
+// --- Chapter-Paginated Level Selection Modal (scales cleanly to hundreds of levels) ---
 const LevelSelectModal: React.FC<{
   snap: HudSnapshot;
   onClose: () => void;
   onSelectLevel: (id: number) => void;
 }> = ({ snap, onClose, onSelectLevel }) => {
   const tr = TRANSLATIONS[snap.language];
+  const totalChapters = getChapterCount();
+  const [chapter, setChapter] = useState(() => getChapterForLevel(snap.unlockedLevel));
+  const levels = getLevelsInChapter(chapter);
+  const firstId = levels[0]?.id ?? 1;
+  const lastId = levels[levels.length - 1]?.id ?? LEVELS.length;
+  const chapterStars = levels.reduce((sum, l) => sum + (snap.starsByLevel[l.id] ?? 0), 0);
+  const chapterMaxStars = levels.length * 3;
+
   return (
     <div className="fade-enter pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="panel-enter w-full max-w-3xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
-        <div className="mb-6 flex items-center justify-between">
+      <div className="panel-enter w-full max-w-4xl rounded-2xl border border-slate-300 bg-[#f8faf7] p-5 shadow-xl sm:p-7">
+        <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-3xl font-extrabold text-slate-900">
+            <h2 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">
               {tr.chooseLevelTitle}
             </h2>
-            <p className="text-base text-slate-600">
+            <p className="text-sm text-slate-600 sm:text-base">
               {tr.chooseLevelSub(snap.unlockedLevel, LEVELS.length)}
             </p>
           </div>
@@ -984,32 +1002,95 @@ const LevelSelectModal: React.FC<{
             type="button"
             onClick={onClose}
             aria-label={tr.closeAria}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 sm:h-11 sm:w-11"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="grid max-h-[65vh] grid-cols-2 gap-3.5 overflow-y-auto pr-1 sm:grid-cols-4">
-          {LEVELS.map((lvl) => {
+        {/* Chapter navigation bar */}
+        <div className="mb-4 flex items-center gap-2">
+          <button
+            type="button"
+            disabled={chapter <= 1}
+            onClick={() => setChapter((c) => Math.max(1, c - 1))}
+            aria-label="Prev"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <div className="flex flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+            {Array.from({ length: totalChapters }, (_, i) => {
+              const ch = i + 1;
+              const chLevels = getLevelsInChapter(ch);
+              const chStart = chLevels[0]?.id ?? 1;
+              const chEnd = chLevels[chLevels.length - 1]?.id ?? chStart;
+              const active = ch === chapter;
+              const chLocked = chStart > snap.unlockedLevel;
+              return (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => setChapter(ch)}
+                  className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold whitespace-nowrap tabular-nums transition-colors sm:text-sm ${
+                    active
+                      ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
+                      : chLocked
+                        ? 'border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200/70'
+                        : 'border-slate-300 bg-white text-slate-800 hover:border-blue-400'
+                  }`}
+                >
+                  {chLocked && <Lock className="h-3 w-3" />}
+                  <span>
+                    {getChapterShortLabel(ch, snap.language)} · {chStart}–{chEnd}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            disabled={chapter >= totalChapters}
+            onClick={() => setChapter((c) => Math.min(totalChapters, c + 1))}
+            aria-label="Next"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-600 tabular-nums sm:text-sm">
+          <span>
+            {getChapterShortLabel(chapter, snap.language)} ({firstId}–{lastId})
+          </span>
+          <span className="inline-flex items-center gap-1 text-amber-700">
+            <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+            <span>
+              {chapterStars} / {chapterMaxStars}
+            </span>
+          </span>
+        </div>
+
+        <div className="grid max-h-[56vh] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-5">
+          {levels.map((lvl) => {
             const unlocked = lvl.id <= snap.unlockedLevel;
             const stars = snap.starsByLevel[lvl.id] ?? 0;
             const best = snap.bestTimeByLevel[lvl.id];
-            const lvlName = tr.levelMeta[lvl.id]?.name ?? lvl.name;
+            const lvlName = getLevelDisplayName(lvl, snap.language);
             return (
               <button
                 key={lvl.id}
                 type="button"
                 disabled={!unlocked}
                 onClick={() => onSelectLevel(lvl.id)}
-                className={`flex flex-col items-start justify-between rounded-xl border p-4 text-left transition-colors ${
+                className={`flex flex-col items-start justify-between rounded-xl border p-3.5 text-left transition-colors ${
                   unlocked
                     ? 'border-slate-300 bg-white hover:border-blue-500 hover:bg-blue-50/40'
                     : 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-70'
                 }`}
               >
-                <div className="mb-2.5 flex w-full items-center justify-between">
-                  <span className="font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+                <div className="mb-2 flex w-full items-center justify-between">
+                  <span className="font-display text-xl font-extrabold text-slate-900 tabular-nums sm:text-2xl">
                     {lvl.id}
                   </span>
                   {unlocked ? (
@@ -1017,7 +1098,7 @@ const LevelSelectModal: React.FC<{
                       {[1, 2, 3].map((s) => (
                         <Star
                           key={s}
-                          className={`h-4 w-4 ${
+                          className={`h-3.5 w-3.5 ${
                             s <= stars
                               ? 'fill-amber-400 text-amber-500'
                               : 'text-slate-300'
@@ -1026,13 +1107,13 @@ const LevelSelectModal: React.FC<{
                       ))}
                     </div>
                   ) : (
-                    <Lock className="h-4 w-4 text-slate-400" />
+                    <Lock className="h-3.5 w-3.5 text-slate-400" />
                   )}
                 </div>
-                <div className="text-base font-bold leading-snug text-slate-900">
+                <div className="text-sm font-bold leading-snug text-slate-900">
                   {lvlName}
                 </div>
-                <div className="mt-1.5 text-sm font-medium text-slate-600 tabular-nums">
+                <div className="mt-1.5 text-xs font-medium text-slate-600 tabular-nums">
                   {best !== undefined ? tr.bestTime(formatTime(best)) : tr.goldCount(lvl.goldReward)}
                 </div>
               </button>

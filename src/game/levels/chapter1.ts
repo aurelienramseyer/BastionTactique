@@ -1,74 +1,7 @@
-import { LevelDef, ThemePalette } from './types';
+import { LevelDef } from '../types';
+import { THEMES } from './themes';
 
-const THEMES: Record<string, ThemePalette> = {
-  meadow: {
-    name: 'Plaine Solaire',
-    bgBase: '#e4ebe0',
-    bgAccent: '#d6e2d0',
-    contour: 'rgba(92, 118, 88, 0.10)',
-    water: '#9ecae1',
-    waterEdge: '#7fb1cc',
-    tree: '#7ea172',
-    treeDark: '#5b7d50',
-    stone: '#c7cec2',
-    road: 'rgba(255, 255, 255, 0.45)',
-    roadBorder: 'rgba(100, 116, 139, 0.15)',
-  },
-  ochre: {
-    name: 'Collines d’Ocre',
-    bgBase: '#efe8da',
-    bgAccent: '#e2d6be',
-    contour: 'rgba(146, 118, 76, 0.10)',
-    water: '#98c4cf',
-    waterEdge: '#77a7b3',
-    tree: '#8ba36e',
-    treeDark: '#647a4b',
-    stone: '#d4c6ae',
-    road: 'rgba(255, 252, 245, 0.50)',
-    roadBorder: 'rgba(120, 98, 68, 0.14)',
-  },
-  canal: {
-    name: 'Canal d’Émeraude',
-    bgBase: '#ddeae6',
-    bgAccent: '#cce0da',
-    contour: 'rgba(66, 115, 106, 0.10)',
-    water: '#89c2cf',
-    waterEdge: '#66a5b5',
-    tree: '#6e9f87',
-    treeDark: '#4d7a64',
-    stone: '#c0d1cc',
-    road: 'rgba(255, 255, 255, 0.48)',
-    roadBorder: 'rgba(71, 102, 96, 0.14)',
-  },
-  marble: {
-    name: 'Citadelle de Marbre',
-    bgBase: '#e8e9ed',
-    bgAccent: '#d9dce3',
-    contour: 'rgba(100, 110, 128, 0.10)',
-    water: '#93bdd9',
-    waterEdge: '#709ec0',
-    tree: '#7d9886',
-    treeDark: '#5b7564',
-    stone: '#c9ced6',
-    road: 'rgba(255, 255, 255, 0.55)',
-    roadBorder: 'rgba(71, 85, 105, 0.14)',
-  },
-  alpine: {
-    name: 'Sommet d’Orage',
-    bgBase: '#dfe6ee',
-    bgAccent: '#cdd8e4',
-    contour: 'rgba(74, 96, 122, 0.11)',
-    water: '#84b2d4',
-    waterEdge: '#5e90b5',
-    tree: '#6a8e8a',
-    treeDark: '#4b6c68',
-    stone: '#bcc8d6',
-    road: 'rgba(255, 255, 255, 0.46)',
-    roadBorder: 'rgba(51, 65, 85, 0.15)',
-  },
-};
-
-export const LEVELS: LevelDef[] = [
+export const HANDCRAFTED_LEVELS: LevelDef[] = [
   {
     id: 1,
     name: 'Avant-poste',
