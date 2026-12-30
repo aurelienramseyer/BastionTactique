@@ -361,7 +361,7 @@ export default function App() {
   }, []);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#e4ebe0]">
+    <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#e4ebe0]">
       {/* Isolated full-viewport game canvas container */}
       <div className="absolute inset-0">
         <canvas

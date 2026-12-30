@@ -65,6 +65,11 @@ export class TowerWarEngine {
   private worldScale = 1;
   private worldOffsetX = 0;
   private worldOffsetY = 0;
+  private portraitRotated = false;
+  private viewCenterX = WORLD_W * 0.5;
+  private viewCenterY = WORLD_H * 0.5;
+  private viewScreenCx = 640;
+  private viewScreenCy = 360;
 
   // State
   private mode: GameMode = 'TITLE';
@@ -679,24 +684,32 @@ export class TowerWarEngine {
 
   private updateViewportTransform() {
     if (this.mode === 'TITLE') {
+      this.portraitRotated = false;
       const availW = Math.max(200, this.viewW - 24);
       const availH = Math.max(160, this.viewH - 24);
       this.worldScale =
         this.viewW > 860
           ? Math.min((this.viewW * 1.08) / WORLD_W, (this.viewH * 1.08) / WORLD_H)
           : Math.min(availW / WORLD_W, availH / WORLD_H);
+      this.viewCenterX = WORLD_W * 0.5;
+      this.viewCenterY = WORLD_H * 0.5;
+      this.viewScreenCx = this.viewW * 0.5;
+      this.viewScreenCy = this.viewH * 0.5;
       this.worldOffsetX = (this.viewW - WORLD_W * this.worldScale) * 0.5;
       this.worldOffsetY = (this.viewH - WORLD_H * this.worldScale) * 0.5;
       return;
     }
 
-    // Fit tightly around the actual tower layout of the active level so gameplay uses
-    // maximum screen real estate on every level and viewport aspect ratio.
-    const padX = this.viewW < 640 ? 14 : 24;
-    const padTop = this.viewW < 640 ? 72 : 76;
-    const padBottom = this.viewW < 640 ? 60 : 58;
+    // On phones & portrait tablets, rotate the battlefield 90° so the player's towers sit
+    // comfortably at the bottom (thumb zone) and enemy towers at the top, filling vertical space!
+    this.portraitRotated = this.viewH > this.viewW * 1.05;
+
+    const isNarrow = this.viewW < 640;
+    const padX = isNarrow ? 10 : 24;
+    const padTop = isNarrow ? 92 : 76;
+    const padBottom = isNarrow ? 54 : 58;
     const availW = Math.max(200, this.viewW - padX * 2);
-    const availH = Math.max(160, this.viewH - padTop - padBottom);
+    const availH = Math.max(180, this.viewH - padTop - padBottom);
 
     let minX = WORLD_W;
     let maxX = 0;
@@ -704,23 +717,21 @@ export class TowerWarEngine {
     let maxY = 0;
     if (this.towers.length > 0) {
       for (const t of this.towers) {
-        const margin = t.radius + 52; // Room for shadow, cannon barrel, top lane slots & nameplate
-        minX = Math.min(minX, t.x - margin);
-        maxX = Math.max(maxX, t.x + margin);
-        minY = Math.min(minY, t.y - margin);
-        maxY = Math.max(maxY, t.y + margin + 10);
+        const marginX = this.portraitRotated ? t.radius + 36 : t.radius + 38;
+        const marginY = this.portraitRotated ? t.radius + 28 : t.radius + 44;
+        minX = Math.min(minX, t.x - marginX);
+        maxX = Math.max(maxX, t.x + marginX);
+        minY = Math.min(minY, t.y - marginY);
+        maxY = Math.max(maxY, t.y + marginY);
       }
       for (const n of this.nodes) {
-        const margin = n.radius + 38;
-        minX = Math.min(minX, n.x - margin);
-        maxX = Math.max(maxX, n.x + margin);
-        minY = Math.min(minY, n.y - margin);
-        maxY = Math.max(maxY, n.y + margin + 8);
+        const marginX = this.portraitRotated ? n.radius + 28 : n.radius + 30;
+        const marginY = this.portraitRotated ? n.radius + 24 : n.radius + 32;
+        minX = Math.min(minX, n.x - marginX);
+        maxX = Math.max(maxX, n.x + marginX);
+        minY = Math.min(minY, n.y - marginY);
+        maxY = Math.max(maxY, n.y + marginY);
       }
-      minX = Math.max(0, minX);
-      minY = Math.max(0, minY);
-      maxX = Math.min(WORLD_W, maxX);
-      maxY = Math.min(WORLD_H, maxY);
     } else {
       minX = 0;
       minY = 0;
@@ -728,24 +739,36 @@ export class TowerWarEngine {
       maxY = WORLD_H;
     }
 
-    const contentW = Math.max(320, maxX - minX);
+    const contentW = Math.max(300, maxX - minX);
     const contentH = Math.max(220, maxY - minY);
-    const fitScale = Math.min(availW / contentW, availH / contentH);
+    const fitScale = this.portraitRotated
+      ? Math.min(availW / contentH, availH / contentW)
+      : Math.min(availW / contentW, availH / contentH);
     this.worldScale = Math.min(fitScale, 1.55);
 
-    const cx = (minX + maxX) * 0.5;
-    const cy = (minY + maxY) * 0.5;
-    this.worldOffsetX = this.viewW * 0.5 - cx * this.worldScale;
-    this.worldOffsetY = padTop + availH * 0.5 - cy * this.worldScale;
+    this.viewCenterX = (minX + maxX) * 0.5;
+    this.viewCenterY = (minY + maxY) * 0.5;
+    this.viewScreenCx = this.viewW * 0.5;
+    this.viewScreenCy = padTop + availH * 0.5;
+    this.worldOffsetX = this.viewScreenCx - this.viewCenterX * this.worldScale;
+    this.worldOffsetY = this.viewScreenCy - this.viewCenterY * this.worldScale;
   }
 
   private screenToWorld(clientX: number, clientY: number) {
     const rect = this.canvas.getBoundingClientRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
+    const dx = (sx - this.viewScreenCx) / this.worldScale;
+    const dy = (sy - this.viewScreenCy) / this.worldScale;
+    if (this.portraitRotated) {
+      return {
+        x: this.viewCenterX - dy,
+        y: this.viewCenterY + dx,
+      };
+    }
     return {
-      x: (sx - this.worldOffsetX) / this.worldScale,
-      y: (sy - this.worldOffsetY) / this.worldScale,
+      x: this.viewCenterX + dx,
+      y: this.viewCenterY + dy,
     };
   }
 
@@ -940,9 +963,17 @@ export class TowerWarEngine {
   }
 
   private getUpgradeBadgePos(t: Tower) {
+    const dx = t.radius * 0.9;
+    const dy = -t.radius * 0.56;
+    if (this.portraitRotated) {
+      return {
+        x: t.x - dy,
+        y: t.y + dx,
+      };
+    }
     return {
-      x: t.x + t.radius * 0.9,
-      y: t.y - t.radius * 0.56,
+      x: t.x + dx,
+      y: t.y + dy,
     };
   }
 
@@ -2071,8 +2102,12 @@ export class TowerWarEngine {
       sy += Math.cos(this.totalTime * 0.21) * 5;
     }
 
-    g.translate(this.worldOffsetX + sx, this.worldOffsetY + sy);
+    g.translate(this.viewScreenCx + sx, this.viewScreenCy + sy);
+    if (this.portraitRotated) {
+      g.rotate(-Math.PI / 2);
+    }
     g.scale(this.worldScale, this.worldScale);
+    g.translate(-this.viewCenterX, -this.viewCenterY);
 
     // 1. Cached terrain background
     g.drawImage(this.bgCache, 0, 0, WORLD_W, WORLD_H);
@@ -2113,17 +2148,26 @@ export class TowerWarEngine {
     // 11. Slice ribbon trail
     this.renderSliceTrail(g);
 
-    // 12. Subtle daylight left scrim on Title Screen to keep SVG lockup effortlessly legible
+    // 12. Subtle daylight scrim on Title Screen to keep SVG lockup effortlessly legible
     if (this.mode === 'TITLE') {
       g.restore();
-      const scrim = g.createLinearGradient(0, 0, this.viewW * 0.62, 0);
-      scrim.addColorStop(0, 'rgba(228, 235, 224, 0.96)');
-      scrim.addColorStop(0.58, 'rgba(228, 235, 224, 0.84)');
-      scrim.addColorStop(1, 'rgba(228, 235, 224, 0)');
       g.save();
       g.scale(this.dpr, this.dpr);
-      g.fillStyle = scrim;
-      g.fillRect(0, 0, this.viewW * 0.65, this.viewH);
+      if (this.viewH > this.viewW) {
+        const scrim = g.createLinearGradient(0, 0, 0, this.viewH);
+        scrim.addColorStop(0, 'rgba(228, 235, 224, 0.88)');
+        scrim.addColorStop(0.55, 'rgba(228, 235, 224, 0.78)');
+        scrim.addColorStop(1, 'rgba(228, 235, 224, 0.88)');
+        g.fillStyle = scrim;
+        g.fillRect(0, 0, this.viewW, this.viewH);
+      } else {
+        const scrim = g.createLinearGradient(0, 0, this.viewW * 0.62, 0);
+        scrim.addColorStop(0, 'rgba(228, 235, 224, 0.96)');
+        scrim.addColorStop(0.58, 'rgba(228, 235, 224, 0.84)');
+        scrim.addColorStop(1, 'rgba(228, 235, 224, 0)');
+        g.fillStyle = scrim;
+        g.fillRect(0, 0, this.viewW * 0.65, this.viewH);
+      }
       g.restore();
       return;
     }
@@ -2696,6 +2740,9 @@ export class TowerWarEngine {
 
       g.save();
       g.translate(n.x, n.y);
+      if (this.portraitRotated) {
+        g.rotate(Math.PI / 2);
+      }
 
       // Soft pulsing ambient halo signaling collectible treasure
       g.fillStyle = isGold ? '#f59e0b' : '#94a3b8';
@@ -2878,17 +2925,29 @@ export class TowerWarEngine {
       g.globalAlpha = 1;
     }
 
-    // Architectural drop shadow tailored to each distinct tower silhouette
+    // Architectural drop shadow tailored to each distinct tower silhouette (always screen-down)
+    const shX = this.portraitRotated ? -9 : 0;
+    const shY = this.portraitRotated ? 0 : 9;
+    const exX = this.portraitRotated ? -6 : 0;
+    const exY = this.portraitRotated ? 0 : 6;
     g.fillStyle = 'rgba(15, 23, 42, 0.22)';
     if (t.type === 'fortress') {
-      this.drawOctagon(g, 0, 9, r + 4);
+      this.drawOctagon(g, shX, shY, r + 4);
       g.fill();
     } else if (t.type === 'factory') {
-      this.drawGearSilhouette(g, 0, 9, r + 5, 8, this.totalTime * (isOwned ? 0.65 : 0.12));
+      this.drawGearSilhouette(g, shX, shY, r + 5, 8, this.totalTime * (isOwned ? 0.65 : 0.12));
       g.fill();
     } else {
       g.beginPath();
-      g.ellipse(0, 9, r + 3, r * 0.96, 0, 0, Math.PI * 2);
+      g.ellipse(
+        shX,
+        shY,
+        this.portraitRotated ? r * 0.96 : r + 3,
+        this.portraitRotated ? r + 3 : r * 0.96,
+        0,
+        0,
+        Math.PI * 2
+      );
       g.fill();
     }
 
@@ -2897,7 +2956,7 @@ export class TowerWarEngine {
     if (t.type === 'fortress') {
       // === BASTION (Octagonal armored fort colored brightly in owner's faction color) ===
       g.fillStyle = pal.deep;
-      this.drawOctagon(g, 0, 6, r + 4);
+      this.drawOctagon(g, exX, exY, r + 4);
       g.fill();
 
       // Thick outer octagonal wall directly in owner's vivid color
@@ -2954,7 +3013,7 @@ export class TowerWarEngine {
       // === RAPIDE (Spinning gear wheel painted vividly in owner's faction color) ===
       const spin = this.totalTime * (isOwned ? 0.68 : 0.12);
       g.fillStyle = pal.deep;
-      this.drawGearSilhouette(g, 0, 6, r + 5, 8, spin);
+      this.drawGearSilhouette(g, exX, exY, r + 5, 8, spin);
       g.fill();
 
       // Main spinning cog wheel in owner's faction color (never mistaken for Amber!)
@@ -2978,7 +3037,7 @@ export class TowerWarEngine {
       // === CASERNE (Classic round keep painted solidly in owner's faction color) ===
       g.fillStyle = pal.deep;
       g.beginPath();
-      g.arc(0, 6, r + 1.5, 0, Math.PI * 2);
+      g.arc(exX, exY, r + 1.5, 0, Math.PI * 2);
       g.fill();
 
       g.fillStyle = pal.primary;
@@ -3046,6 +3105,12 @@ export class TowerWarEngine {
       }
     }
 
+    // Upright inner emblems & troop count so text always reads horizontally on portrait phones
+    g.save();
+    if (this.portraitRotated) {
+      g.rotate(Math.PI / 2);
+    }
+
     // Crisp faction emblem at crown (non-hue-only shape affordance)
     this.drawFactionEmblem(g, t.faction, 0, -r + 6.5, 4.8);
 
@@ -3077,6 +3142,15 @@ export class TowerWarEngine {
 
     g.restore();
 
+    g.restore();
+
+    // External upright tower overlays (lane slots, nameplate, level badge, upgrade ↑ button)
+    g.save();
+    g.translate(t.x, t.y);
+    if (this.portraitRotated) {
+      g.rotate(Math.PI / 2);
+    }
+
     // Large, high-contrast outgoing lane capacity indicators centered ABOVE each owned tower
     if (isOwned) {
       const maxL = getTowerMaxLanes(t.level);
@@ -3085,15 +3159,14 @@ export class TowerWarEngine {
       const gap = 16;
       const rowW = (maxL - 1) * gap + dotR * 2 + 12;
       const rowH = dotR * 2 + 8;
-      const rowY = t.y - r - 18;
-      const startX = t.x - ((maxL - 1) * gap) / 2;
+      const rowY = -r - 18;
+      const startX = -((maxL - 1) * gap) / 2;
 
       g.save();
-      // High-contrast backing plate so filled vs empty reads instantly on any terrain
       g.fillStyle = 'rgba(15, 23, 42, 0.88)';
       g.strokeStyle = '#ffffff';
       g.lineWidth = 1.6;
-      this.roundRect(g, t.x - rowW / 2, rowY - rowH / 2, rowW, rowH, rowH / 2);
+      this.roundRect(g, -rowW / 2, rowY - rowH / 2, rowW, rowH, rowH / 2);
       g.fill();
       g.stroke();
 
@@ -3127,7 +3200,7 @@ export class TowerWarEngine {
           : t.type === 'factory'
             ? tr.towerCanvasFast
             : tr.towerCanvasBarracks;
-      const labelY = t.y + r + 20;
+      const labelY = r + 20;
       g.save();
       g.font = '800 10.5px "Outfit", sans-serif';
       const textW = g.measureText(label).width;
@@ -3135,21 +3208,21 @@ export class TowerWarEngine {
       g.fillStyle = isOwned ? pal.deep : 'rgba(255, 255, 255, 0.9)';
       g.strokeStyle = isOwned ? 'rgba(255,255,255,0.65)' : '#cbd5e1';
       g.lineWidth = 1.4;
-      this.roundRect(g, t.x - textW / 2 - padH, labelY - 8, textW + padH * 2, 16, 4.5);
+      this.roundRect(g, -textW / 2 - padH, labelY - 8, textW + padH * 2, 16, 4.5);
       g.fill();
       g.stroke();
       g.fillStyle = isOwned ? '#ffffff' : '#334155';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(label, t.x, labelY + 0.5);
+      g.fillText(label, 0, labelY + 0.5);
       g.restore();
     }
 
-    // Level badge on left shoulder (shifted slightly lower to give generous space to top lane indicators)
+    // Level badge on left shoulder
     if (t.level >= 2) {
       g.save();
-      const bx = t.x - r * 0.9;
-      const by = t.y - r * 0.56;
+      const bx = -r * 0.9;
+      const by = -r * 0.56;
       g.fillStyle = '#0f172a';
       g.strokeStyle = '#ffffff';
       g.lineWidth = 2;
@@ -3167,11 +3240,10 @@ export class TowerWarEngine {
 
     // Larger clickable golden ↑ Upgrade Badge on player towers ready to promote!
     if (upgradeReady) {
-      const badge = this.getUpgradeBadgePos(t);
       const bob = Math.sin(this.totalTime * 5 + t.pulsePhase) * 2.6;
       const cost = getTowerUpgradeCost(t.level);
       g.save();
-      g.translate(badge.x, badge.y + bob);
+      g.translate(r * 0.9, -r * 0.56 + bob);
       // Soft halo
       g.fillStyle = 'rgba(245, 158, 11, 0.34)';
       g.beginPath();
@@ -3206,6 +3278,8 @@ export class TowerWarEngine {
       g.fillText(`${cost}`, 0, 20);
       g.restore();
     }
+
+    g.restore();
   }
 
   private drawFactionEmblem(g: CanvasRenderingContext2D, faction: Faction, x: number, y: number, r: number) {
@@ -3338,14 +3412,18 @@ export class TowerWarEngine {
       const alpha = Math.max(0, 1 - pop.life / pop.maxLife);
       g.save();
       g.globalAlpha = alpha;
+      g.translate(pop.x, pop.y);
+      if (this.portraitRotated) {
+        g.rotate(Math.PI / 2);
+      }
       g.font = `800 ${Math.round(19 * pop.scale)}px "Outfit", sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.strokeStyle = 'rgba(255,255,255,0.96)';
       g.lineWidth = 4.5;
-      g.strokeText(pop.text, pop.x, pop.y);
+      g.strokeText(pop.text, 0, 0);
       g.fillStyle = pop.color;
-      g.fillText(pop.text, pop.x, pop.y);
+      g.fillText(pop.text, 0, 0);
       g.restore();
     }
   }

@@ -479,44 +479,86 @@ export const GameHud: React.FC<GameHudProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 flex flex-col justify-between">
-      {/* Top Perimeter HUD Bar (solid opaque surface, larger crisp typography) */}
-      <div className="flex items-center justify-between gap-3 px-3 pt-2.5 sm:px-5 sm:pt-3">
-        {/* Left: Level metadata */}
-        <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-slate-300 bg-[#f8faf7]/95 px-3 py-1.5 shadow-xs sm:px-4 sm:py-2">
-          <button
-            type="button"
-            onClick={onReturnTitle}
-            aria-label={tr.menuAria}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
-          >
-            <Home className="h-5 w-5" />
-          </button>
-          <span className="h-5 w-px bg-slate-300" aria-hidden="true" />
-          <div className="flex items-center gap-2 whitespace-nowrap text-base sm:text-lg">
-            <span className="font-display font-extrabold text-slate-900 tabular-nums">
-              {tr.lvlShort(snap.levelId)}
-            </span>
-            <span className="hidden text-slate-400 sm:inline" aria-hidden="true">
-              ·
-            </span>
-            <span className="hidden font-semibold text-slate-700 sm:inline">
-              {activeLevelName}
-            </span>
+      {/* Top Perimeter HUD Bar: compact 2-row on phones so no controls ever clip off-screen */}
+      <div className="flex flex-col gap-1.5 px-2.5 pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:pt-3">
+        <div className="flex items-center justify-between gap-2 sm:contents">
+          {/* Left: Level metadata */}
+          <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-slate-300 bg-[#f8faf7]/95 px-2 py-1 shadow-xs sm:gap-2.5 sm:px-4 sm:py-2">
+            <button
+              type="button"
+              onClick={onReturnTitle}
+              aria-label={tr.menuAria}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950 sm:h-9 sm:w-9"
+            >
+              <Home className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+            </button>
+            <span className="h-4 w-px bg-slate-300 sm:h-5" aria-hidden="true" />
+            <div className="flex items-center gap-2 whitespace-nowrap text-sm sm:text-lg">
+              <span className="font-display font-extrabold text-slate-900 tabular-nums">
+                {tr.lvlShort(snap.levelId)}
+              </span>
+              <span className="hidden text-slate-400 sm:inline" aria-hidden="true">
+                ·
+              </span>
+              <span className="hidden font-semibold text-slate-700 sm:inline">
+                {activeLevelName}
+              </span>
+            </div>
+          </div>
+
+          {/* Right: Timer, Gold, Audio, Restart, Pause */}
+          <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-slate-300 bg-[#f8faf7]/95 p-0.5 shadow-xs sm:order-3 sm:gap-1 sm:p-1">
+            <div className="hidden items-center px-3 text-base font-bold text-slate-900 tabular-nums lg:flex">
+              <span>{formatTime(snap.elapsedTime)}</span>
+            </div>
+            <span className="hidden h-5 w-px bg-slate-300 lg:block" aria-hidden="true" />
+            <div className="flex items-center gap-1 px-2 text-sm font-bold text-amber-700 tabular-nums sm:gap-1.5 sm:px-2.5 sm:text-base">
+              <Coins className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              <span>{snap.gold}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={snap.muted ? tr.muteOnAria : tr.muteOffAria}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950 sm:h-10 sm:w-10"
+            >
+              {snap.muted ? (
+                <VolumeX className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+              ) : (
+                <Volume2 className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={onRestart}
+              aria-label={tr.restartAria}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950 sm:h-10 sm:w-10"
+            >
+              <RotateCcw className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={onTogglePause}
+              aria-label={tr.pauseAria}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950 sm:h-10 sm:w-10"
+            >
+              <Pause className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+            </button>
           </div>
         </div>
 
-        {/* Center: Larger Dominance Progress Bar with bold integer counts */}
-        <div className="flex min-w-[140px] max-w-[380px] flex-1 flex-col items-center gap-1 px-1">
+        {/* Center (row 2 on phones): Dominance Progress Bar */}
+        <div className="flex w-full flex-col items-center gap-0.5 px-1 sm:order-2 sm:min-w-[140px] sm:max-w-[380px] sm:flex-1 sm:gap-1">
           <div className="flex w-full items-center justify-between text-xs font-bold tabular-nums sm:text-[15px]">
             <span className="text-blue-700">{tr.youLabel(snap.playerTroops)}</span>
-            <span className="hidden text-slate-600 sm:inline">
+            <span className="text-slate-600">
               {tr.towersLabel(snap.playerTowers, snap.totalTowers)}
             </span>
             <span className="text-red-700">
               {tr.enemyLabel(snap.enemyATroops + snap.enemyBTroops)}
             </span>
           </div>
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-300/90 sm:h-3">
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-300/90 sm:h-3">
             <div
               className="h-full bg-blue-600 transition-all duration-150"
               style={{ width: `${Math.round(snap.playerShare * 100)}%` }}
@@ -533,48 +575,12 @@ export const GameHud: React.FC<GameHudProps> = ({
             />
           </div>
         </div>
-
-        {/* Right: Timer, Gold, Audio, Restart, Pause */}
-        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-slate-300 bg-[#f8faf7]/95 p-1 shadow-xs">
-          <div className="hidden items-center px-3 text-base font-bold text-slate-900 tabular-nums lg:flex">
-            <span>{formatTime(snap.elapsedTime)}</span>
-          </div>
-          <span className="hidden h-5 w-px bg-slate-300 lg:block" aria-hidden="true" />
-          <div className="flex items-center gap-1.5 px-2.5 text-base font-bold text-amber-700 tabular-nums">
-            <Coins className="h-4.5 w-4.5" />
-            <span>{snap.gold}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={snap.muted ? tr.muteOnAria : tr.muteOffAria}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
-          >
-            {snap.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-          </button>
-          <button
-            type="button"
-            onClick={onRestart}
-            aria-label={tr.restartAria}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
-          >
-            <RotateCcw className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={onTogglePause}
-            aria-label={tr.pauseAria}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-950"
-          >
-            <Pause className="h-5 w-5" />
-          </button>
-        </div>
       </div>
 
       {/* Bottom edge: Clear Tower Type Visual Legend + Contextual Upgrade Action */}
-      <div className="flex items-end justify-between gap-4 px-3 pb-2.5 sm:px-5 sm:pb-3">
+      <div className="flex items-end justify-between gap-2 px-2.5 pb-2 sm:gap-4 sm:px-5 sm:pb-3">
         {/* Visual tower-type legend + compact 5-tier unit strip */}
-        <div className="pointer-events-auto flex items-center gap-2.5">
+        <div className="pointer-events-auto flex items-center gap-2 sm:gap-2.5">
           <div className="hidden items-center gap-4 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs md:flex">
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
               <TowerLegendIcons.caserne />
@@ -598,30 +604,32 @@ export const GameHud: React.FC<GameHudProps> = ({
             type="button"
             onClick={() => setPanel('units')}
             aria-label={tr.unitsBtnAria}
-            className="hidden items-center gap-1.5 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-3 py-1.5 text-sm font-bold text-slate-800 shadow-xs transition-colors hover:border-blue-500 hover:bg-white sm:inline-flex"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-300/90 bg-[#f8faf7]/95 px-2.5 py-1.5 text-sm font-bold text-slate-800 shadow-xs transition-colors hover:border-blue-500 hover:bg-white sm:gap-1.5 sm:px-3"
           >
             {UNIT_TIERS.map((tier) => {
               const Icon = UnitTierIcons[tier];
-              return <Icon key={tier} className="h-6 w-6" />;
+              return <Icon key={tier} className="h-5 w-5 sm:h-6 sm:w-6" />;
             })}
-            <span className="ml-1 text-xs font-extrabold text-slate-700">{tr.unitsBtn}</span>
+            <span className="ml-0.5 hidden text-xs font-extrabold text-slate-700 sm:ml-1 sm:inline">
+              {tr.unitsBtn}
+            </span>
           </button>
         </div>
 
         {/* Selected Tower Upgrade CTA */}
-        <div className="pointer-events-auto mx-auto md:mx-0">
+        <div className="pointer-events-auto ml-auto md:mx-0">
           {showTowerAction ? (
             <button
               type="button"
               onClick={onUpgradeSelected}
               disabled={!snap.selectedTowerCanUpgrade}
-              className={`inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-xl border px-6 text-base font-bold shadow-sm transition-transform active:scale-[0.98] ${
+              className={`inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 text-sm font-bold shadow-sm transition-transform active:scale-[0.98] sm:h-12 sm:gap-2 sm:px-6 sm:text-base ${
                 snap.selectedTowerCanUpgrade
                   ? 'border-amber-600 bg-amber-500 text-white hover:bg-amber-600'
                   : 'border-slate-300 bg-[#f8faf7]/95 text-slate-600'
               }`}
             >
-              <ArrowUp className="h-5 w-5" />
+              <ArrowUp className="h-4 w-4 sm:h-5 sm:w-5" />
               <span>
                 {snap.selectedTowerLevel >= 3
                   ? tr.towerMaxLevel
@@ -629,7 +637,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               </span>
             </button>
           ) : snap.levelId === 1 && snap.elapsedTime < 14 ? (
-            <div className="rounded-xl border border-slate-300/80 bg-[#f8faf7]/95 px-4 py-2 text-sm font-semibold text-slate-800 shadow-xs">
+            <div className="rounded-xl border border-slate-300/80 bg-[#f8faf7]/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-xs sm:px-4 sm:py-2 sm:text-sm">
               {tr.level1Tip}
             </div>
           ) : null}
