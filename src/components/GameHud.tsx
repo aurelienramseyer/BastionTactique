@@ -22,6 +22,8 @@ import { AuthSession } from '../game/cloudService';
 import { Language, LANGUAGES, TRANSLATIONS } from '../game/i18n';
 import { LEVELS } from '../game/levels';
 import {
+  formatUpgradePercent,
+  getUpgradeBonus,
   getUpgradeCost,
   HudSnapshot,
   UNIT_TIER_META,
@@ -1083,33 +1085,44 @@ const UpgradesModal: React.FC<{
             const textMeta = tr.upgradeMeta[key];
             const lvl = snap.upgrades[key];
             const cost = getUpgradeCost(key, lvl);
-            const isMax = lvl >= meta.maxLevel;
-            const canBuy = !isMax && snap.gold >= cost;
+            const canBuy = cost > 0 && snap.gold >= cost;
+            const curBonus = getUpgradeBonus(key, lvl).primary;
+            const nextBonus = getUpgradeBonus(key, lvl + 1).primary;
+            const deltaPct = Math.round((nextBonus - curBonus) * 1000) / 10;
+            const capRatio = Math.min(100, Math.round((curBonus / meta.primaryCap) * 1000) / 10);
+            const capLabel = formatUpgradePercent(meta.primaryCap);
             const Icon = UPGRADE_ICONS[key];
 
             return (
               <div key={key} className="flex items-center justify-between gap-4 py-4">
-                <div className="flex min-w-0 items-start gap-3.5">
+                <div className="flex min-w-0 flex-1 items-start gap-3.5">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-200/80 text-slate-900">
                     <Icon className="h-5.5 w-5.5" />
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-base font-bold text-slate-900">
                       <span>{textMeta.label}</span>
-                      <span className="text-sm font-bold text-blue-700 tabular-nums">
-                        {meta.effectLabel(lvl)}
+                      <span className="rounded-md bg-slate-200/80 px-1.5 py-0.5 text-xs font-extrabold text-slate-700 tabular-nums">
+                        {tr.lvlShort(lvl)}
                       </span>
                     </div>
                     <div className="text-sm text-slate-600">{textMeta.shortDesc}</div>
-                    <div className="mt-2.5 flex items-center gap-1.5">
-                      {Array.from({ length: meta.maxLevel }).map((_, i) => (
-                        <span
-                          key={i}
-                          className={`h-2 w-7 rounded-full ${
-                            i < lvl ? 'bg-blue-600' : 'bg-slate-300'
-                          }`}
-                        />
-                      ))}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs font-bold tabular-nums">
+                      <span className="text-blue-700">{formatUpgradePercent(curBonus)}</span>
+                      <span className="text-slate-400">→</span>
+                      <span className="text-emerald-700">{formatUpgradePercent(nextBonus)}</span>
+                      <span className="text-emerald-600">
+                        (+{deltaPct < 0.1 ? deltaPct.toFixed(2) : Number.isInteger(deltaPct) ? deltaPct : deltaPct.toFixed(1)}%)
+                      </span>
+                      <span className="ml-auto text-[11px] font-semibold text-slate-400">
+                        / {capLabel}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className="h-full rounded-full bg-blue-600 transition-all duration-200"
+                        style={{ width: `${capRatio}%` }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -1118,22 +1131,14 @@ const UpgradesModal: React.FC<{
                   type="button"
                   disabled={!canBuy}
                   onClick={() => onBuy(key)}
-                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-5 text-base font-bold tabular-nums transition-colors ${
-                    isMax
-                      ? 'bg-slate-200/80 text-slate-500'
-                      : canBuy
-                        ? 'bg-amber-500 text-white hover:bg-amber-600'
-                        : 'border border-slate-300 bg-white text-slate-400'
+                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-base font-bold tabular-nums transition-colors ${
+                    canBuy
+                      ? 'bg-amber-500 text-white hover:bg-amber-600'
+                      : 'border border-slate-300 bg-white text-slate-400'
                   }`}
                 >
-                  {isMax ? (
-                    <span>{tr.maxLabel}</span>
-                  ) : (
-                    <>
-                      <Coins className="h-4 w-4" />
-                      <span>{cost}</span>
-                    </>
-                  )}
+                  <Coins className="h-4 w-4" />
+                  <span>{cost.toLocaleString(snap.language)}</span>
                 </button>
               </div>
             );

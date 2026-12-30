@@ -10,6 +10,7 @@ import {
   getTowerMaxLanes,
   getTowerMaxTroops,
   getTowerUpgradeCost,
+  getUpgradeBonus,
   getUpgradeCost,
   HudSnapshot,
   Lane,
@@ -1151,7 +1152,7 @@ export class TowerWarEngine {
     if (t.type === 'fortress') base *= 0.85;
 
     if (t.faction === 'player') {
-      base *= 1 + (this.save.upgrades.production - 1) * 0.1;
+      base *= 1 + getUpgradeBonus('production', this.save.upgrades.production).primary;
     } else if (t.faction === 'enemyA') {
       base *= this.currentLevel.ai.enemyA?.productionMult ?? 1;
     } else if (t.faction === 'enemyB') {
@@ -1165,7 +1166,7 @@ export class TowerWarEngine {
     if (t.type === 'fortress') mult *= 1.32;
     if (t.type === 'factory') mult *= 0.92;
     if (t.faction === 'player') {
-      mult *= 1 + (this.save.upgrades.defense - 1) * 0.11;
+      mult *= 1 + getUpgradeBonus('defense', this.save.upgrades.defense).primary;
     }
     return mult;
   }
@@ -1175,7 +1176,7 @@ export class TowerWarEngine {
     if (t.level === 2) base *= 0.84;
     if (t.level === 3) base *= 0.72;
     if (t.faction === 'player') {
-      base /= 1 + (this.save.upgrades.production - 1) * 0.06;
+      base /= 1 + getUpgradeBonus('production', this.save.upgrades.production).secondary;
     }
     return Math.max(0.32, base);
   }
@@ -1183,7 +1184,7 @@ export class TowerWarEngine {
   private getUnitSpeed(faction: Faction, tier: UnitTier): number {
     let spd = UNIT_TIER_META[tier].speed;
     if (faction === 'player') {
-      spd *= 1 + (this.save.upgrades.speed - 1) * 0.09;
+      spd *= 1 + getUpgradeBonus('speed', this.save.upgrades.speed).primary;
     }
     return spd;
   }
@@ -1220,7 +1221,7 @@ export class TowerWarEngine {
   private getArtilleryRange(t: Tower): number {
     let r = 185 + (t.level - 1) * 28;
     if (t.faction === 'player') {
-      r *= 1 + (this.save.upgrades.artillery - 1) * 0.08;
+      r *= 1 + getUpgradeBonus('artillery', this.save.upgrades.artillery).secondary;
     }
     return r;
   }
@@ -1228,7 +1229,7 @@ export class TowerWarEngine {
   private getArtilleryCooldown(t: Tower): number {
     let cd = 2.6 - (t.level - 1) * 0.34;
     if (t.faction === 'player') {
-      cd /= 1 + (this.save.upgrades.artillery - 1) * 0.12;
+      cd /= 1 + getUpgradeBonus('artillery', this.save.upgrades.artillery).primary;
     }
     return Math.max(1.15, cd);
   }

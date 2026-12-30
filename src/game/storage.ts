@@ -1,5 +1,5 @@
 import { detectDefaultLanguage, isLanguage } from './i18n';
-import { SaveData, UpgradeState } from './types';
+import { MAX_UPGRADE_LEVEL, SaveData, UpgradeState } from './types';
 
 const STORAGE_KEY = 'bastion_tactique_save_v1';
 
@@ -57,5 +57,5 @@ export function persistSave(save: SaveData): void {
 
 function clampLvl(v: unknown): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) return 1;
-  return Math.max(1, Math.min(5, Math.floor(v)));
+  return Math.max(1, Math.min(MAX_UPGRADE_LEVEL, Math.floor(v)));
 }

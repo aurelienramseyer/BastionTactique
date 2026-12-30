@@ -390,14 +390,28 @@ export interface HudSnapshot {
 export const WORLD_W = 1000;
 export const WORLD_H = 600;
 
+export const MAX_UPGRADE_LEVEL = 10000;
+export const UPGRADE_CURVE_K = 4;
+
+export function getAsymptoticBonus(level: number, cap: number, k = UPGRADE_CURVE_K): number {
+  const n = Math.max(0, Math.floor(level) - 1);
+  return cap * (n / (n + k));
+}
+
+export function formatUpgradePercent(fraction: number): string {
+  const pct = Math.round(fraction * 1000) / 10;
+  return `+${Number.isInteger(pct) ? pct : pct.toFixed(1)}%`;
+}
+
 export const UPGRADE_META: Record<
   UpgradeKey,
   {
     label: string;
     shortDesc: string;
     baseCost: number;
-    costStep: number;
-    maxLevel: number;
+    costGrowth: number;
+    primaryCap: number;
+    secondaryCap: number;
     effectLabel: (lvl: number) => string;
   }
 > = {
@@ -405,40 +419,56 @@ export const UPGRADE_META: Record<
     label: 'Recrutement',
     shortDesc: 'Vitesse de génération des unités',
     baseCost: 50,
-    costStep: 45,
-    maxLevel: 5,
-    effectLabel: (lvl) => `+${(lvl - 1) * 10}%`,
+    costGrowth: 1.28,
+    primaryCap: 0.7, // +70% max theoretical spawn rate
+    secondaryCap: 0.45, // +45% max theoretical dispatch cadence
+    effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.7)),
   },
   defense: {
     label: 'Fortifications',
     shortDesc: 'Résistance de toutes vos tours',
     baseCost: 55,
-    costStep: 50,
-    maxLevel: 5,
-    effectLabel: (lvl) => `+${(lvl - 1) * 11}%`,
+    costGrowth: 1.28,
+    primaryCap: 0.75, // +75% max theoretical tower defense
+    secondaryCap: 0,
+    effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.75)),
   },
   speed: {
     label: 'Marche Rapide',
     shortDesc: 'Déplacement des escouades',
     baseCost: 45,
-    costStep: 40,
-    maxLevel: 5,
-    effectLabel: (lvl) => `+${(lvl - 1) * 9}%`,
+    costGrowth: 1.28,
+    primaryCap: 0.6, // +60% max theoretical unit speed
+    secondaryCap: 0,
+    effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.6)),
   },
   artillery: {
     label: 'Artillerie',
     shortDesc: 'Cadence & portée des bastions',
     baseCost: 60,
-    costStep: 55,
-    maxLevel: 5,
-    effectLabel: (lvl) => `+${(lvl - 1) * 14}%`,
+    costGrowth: 1.28,
+    primaryCap: 0.85, // +85% max theoretical artillery fire rate
+    secondaryCap: 0.45, // +45% max theoretical artillery range
+    effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.85)),
   },
 };
 
+export function getUpgradeBonus(
+  key: UpgradeKey,
+  level: number
+): { primary: number; secondary: number } {
+  const meta = UPGRADE_META[key];
+  return {
+    primary: getAsymptoticBonus(level, meta.primaryCap),
+    secondary: getAsymptoticBonus(level, meta.secondaryCap),
+  };
+}
+
 export function getUpgradeCost(key: UpgradeKey, currentLevel: number): number {
   const meta = UPGRADE_META[key];
-  if (currentLevel >= meta.maxLevel) return 0;
-  return meta.baseCost + (currentLevel - 1) * meta.costStep;
+  if (currentLevel >= MAX_UPGRADE_LEVEL) return 0;
+  const raw = meta.baseCost * Math.pow(meta.costGrowth, Math.max(0, currentLevel - 1));
+  return Math.max(5, Math.round(raw / 5) * 5);
 }
 
 export function getTowerUpgradeCost(level: 1 | 2 | 3): number {

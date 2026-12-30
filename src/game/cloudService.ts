@@ -20,7 +20,7 @@ import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { detectDefaultLanguage, isLanguage } from './i18n';
 import { LEVELS } from './levels';
 import { getDefaultSave } from './storage';
-import { SaveData } from './types';
+import { MAX_UPGRADE_LEVEL, SaveData } from './types';
 
 const SYNTHETIC_DOMAIN = 'users.bastion-tactique.app';
 export const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,24}$/;
@@ -138,12 +138,12 @@ function firestoreToSaveData(data: Record<string, unknown>): SaveData {
     unlockedLevel: clampInt(data.unlockedLevel, 1, LEVELS.length, 1),
     starsByLevel,
     bestTimeByLevel,
-    gold: clampInt(data.gold, 0, 1000000, defaults.gold),
+    gold: clampInt(data.gold, 0, 10000000, defaults.gold),
     upgrades: {
-      production: clampInt(rawUpgrades.production, 1, 5, 1),
-      defense: clampInt(rawUpgrades.defense, 1, 5, 1),
-      speed: clampInt(rawUpgrades.speed, 1, 5, 1),
-      artillery: clampInt(rawUpgrades.artillery, 1, 5, 1),
+      production: clampInt(rawUpgrades.production, 1, MAX_UPGRADE_LEVEL, 1),
+      defense: clampInt(rawUpgrades.defense, 1, MAX_UPGRADE_LEVEL, 1),
+      speed: clampInt(rawUpgrades.speed, 1, MAX_UPGRADE_LEVEL, 1),
+      artillery: clampInt(rawUpgrades.artillery, 1, MAX_UPGRADE_LEVEL, 1),
     },
     muted: Boolean(data.muted),
     language: isLanguage(data.language) ? data.language : detectDefaultLanguage(),
@@ -178,12 +178,12 @@ export async function syncProgressToCloud(
   const bestTimeByLevel = sanitizeTimesMap(save.bestTimeByLevel);
   const totalStars = computeTotalStars(save.starsByLevel);
   const highestCompletedLevel = computeHighestCompletedLevel(save.starsByLevel);
-  const gold = clampInt(save.gold, 0, 1000000, 0);
+  const gold = clampInt(save.gold, 0, 10000000, 0);
   const upgrades = {
-    production: clampInt(save.upgrades.production, 1, 5, 1),
-    defense: clampInt(save.upgrades.defense, 1, 5, 1),
-    speed: clampInt(save.upgrades.speed, 1, 5, 1),
-    artillery: clampInt(save.upgrades.artillery, 1, 5, 1),
+    production: clampInt(save.upgrades.production, 1, MAX_UPGRADE_LEVEL, 1),
+    defense: clampInt(save.upgrades.defense, 1, MAX_UPGRADE_LEVEL, 1),
+    speed: clampInt(save.upgrades.speed, 1, MAX_UPGRADE_LEVEL, 1),
+    artillery: clampInt(save.upgrades.artillery, 1, MAX_UPGRADE_LEVEL, 1),
   };
   const safeUsername = isValidUsernameFormat(session.username)
     ? session.username.trim()

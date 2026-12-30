@@ -35,7 +35,7 @@ service cloud.firestore {
     }
 
     function isValidUpgradeLevel(v) {
-      return v is int && v >= 1 && v <= 5;
+      return v is int && v >= 1 && v <= 10000;
     }
 
     function isValidUpgradesMap(u) {
@@ -86,20 +86,20 @@ service cloud.firestore {
         && isValidUsername(data.username)
         && data.unlockedLevel is int
         && data.unlockedLevel >= 1
-        && data.unlockedLevel <= 8
+        && data.unlockedLevel <= 1000
         && data.highestCompletedLevel is int
         && data.highestCompletedLevel >= 0
-        && data.highestCompletedLevel <= 8
+        && data.highestCompletedLevel <= 1000
         && data.starsByLevel is map
-        && data.starsByLevel.size() <= 8
+        && data.starsByLevel.size() <= 1000
         && data.bestTimeByLevel is map
-        && data.bestTimeByLevel.size() <= 8
+        && data.bestTimeByLevel.size() <= 1000
         && data.totalStars is int
         && data.totalStars >= 0
-        && data.totalStars <= 24
+        && data.totalStars <= 3000
         && data.gold is int
         && data.gold >= 0
-        && data.gold <= 1000000
+        && data.gold <= 10000000
         && isValidUpgradesMap(data.upgrades)
         && data.muted is bool
         && data.language is string
@@ -134,13 +134,13 @@ service cloud.firestore {
         && isValidUsername(data.username)
         && data.unlockedLevel is int
         && data.unlockedLevel >= 1
-        && data.unlockedLevel <= 8
+        && data.unlockedLevel <= 1000
         && data.highestCompletedLevel is int
         && data.highestCompletedLevel >= 0
-        && data.highestCompletedLevel <= 8
+        && data.highestCompletedLevel <= 1000
         && data.totalStars is int
         && data.totalStars >= 0
-        && data.totalStars <= 24
+        && data.totalStars <= 3000
         && data.isPublic is bool
         && data.isPublic == true
         && data.updatedAt is timestamp;
