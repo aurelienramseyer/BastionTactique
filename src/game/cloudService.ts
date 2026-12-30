@@ -22,7 +22,7 @@ import { LEVELS } from './levels';
 import { getDefaultSave } from './storage';
 import { MAX_UPGRADE_LEVEL, SaveData } from './types';
 
-const SYNTHETIC_DOMAIN = 'users.bastion-tactique.app';
+const SYNTHETIC_DOMAIN = 'spacewar.local';
 export const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,24}$/;
 
 export interface LeaderboardRow {
