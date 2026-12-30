@@ -16,7 +16,7 @@ import { TowerWarEngine } from './game/engine';
 import { auth } from './game/firebase';
 import { Language } from './game/i18n';
 import { LEVELS } from './game/levels';
-import { loadSave, persistSave } from './game/storage';
+import { getDefaultSave, loadSave, persistSave } from './game/storage';
 import { HudSnapshot, SaveData, UpgradeKey } from './game/types';
 
 function computeMajorKey(save: SaveData): string {
@@ -70,6 +70,7 @@ export default function App() {
   const engineRef = useRef<TowerWarEngine | null>(null);
   const [snap, setSnap] = useState<HudSnapshot>(() => createInitialSnapshot());
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const [syncState, setSyncState] = useState<SyncState>('idle');
 
   const sessionRef = useRef<AuthSession | null>(null);
@@ -164,11 +165,16 @@ export default function App() {
         sessionRef.current = null;
         setSession(null);
         setSyncState('idle');
+        engineRef.current?.returnToTitle();
+        setAuthReady(true);
         return;
       }
 
       // If an explicit login/signup flow already populated this uid, skip duplicate hydration
-      if (sessionRef.current?.uid === user.uid) return;
+      if (sessionRef.current?.uid === user.uid) {
+        setAuthReady(true);
+        return;
+      }
 
       const fallbackName = extractUsernameFromUser(user);
       const interimSession: AuthSession = { uid: user.uid, username: fallbackName };
@@ -206,6 +212,10 @@ export default function App() {
         if (active && auth.currentUser?.uid === user.uid) {
           setSyncState('error');
         }
+      } finally {
+        if (active) {
+          setAuthReady(true);
+        }
       }
     });
 
@@ -235,7 +245,7 @@ export default function App() {
       }
 
       const engine = engineRef.current;
-      if (!engine) return;
+      if (!engine || !sessionRef.current) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -313,20 +323,33 @@ export default function App() {
       syncTimerRef.current = null;
     }
     await signOutUser();
+    const fresh: SaveData = {
+      ...getDefaultSave(),
+      language: latestSaveRef.current.language,
+      muted: latestSaveRef.current.muted,
+    };
     sessionRef.current = null;
     setSession(null);
     setSyncState('idle');
+    latestSaveRef.current = fresh;
+    lastMajorKeyRef.current = computeMajorKey(fresh);
+    persistSave(fresh);
+    engineRef.current?.applyExternalSave(fresh);
+    engineRef.current?.returnToTitle();
   }, []);
 
   const handleStartLevel = useCallback((levelId?: number) => {
+    if (!sessionRef.current) return;
     engineRef.current?.startLevel(levelId);
   }, []);
 
   const handleRestart = useCallback(() => {
+    if (!sessionRef.current) return;
     engineRef.current?.restartLevel();
   }, []);
 
   const handleNextLevel = useCallback(() => {
+    if (!sessionRef.current) return;
     engineRef.current?.nextLevel();
   }, []);
 
@@ -335,6 +358,7 @@ export default function App() {
   }, []);
 
   const handleTogglePause = useCallback(() => {
+    if (!sessionRef.current) return;
     engineRef.current?.togglePause();
   }, []);
 
@@ -343,10 +367,12 @@ export default function App() {
   }, []);
 
   const handleBuyUpgrade = useCallback((key: UpgradeKey) => {
+    if (!sessionRef.current) return;
     engineRef.current?.buyPermanentUpgrade(key);
   }, []);
 
   const handleUpgradeSelected = useCallback(() => {
+    if (!sessionRef.current) return;
     engineRef.current?.upgradeSelectedTower();
   }, []);
 
@@ -355,6 +381,7 @@ export default function App() {
   }, []);
 
   const handleResetCampaign = useCallback(() => {
+    if (!sessionRef.current) return;
     // Force immediate cloud sync on reset even if user was already on level 1 with 0 stars
     lastMajorKeyRef.current = '';
     engineRef.current?.resetCampaign();
@@ -374,6 +401,7 @@ export default function App() {
       <GameHud
         snap={snap}
         session={session}
+        authReady={authReady}
         syncState={syncState}
         onStartLevel={handleStartLevel}
         onRestart={handleRestart}

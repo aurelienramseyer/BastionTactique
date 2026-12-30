@@ -35,6 +35,7 @@ import { LeaderboardModal } from './LeaderboardModal';
 interface GameHudProps {
   snap: HudSnapshot;
   session: AuthSession | null;
+  authReady: boolean;
   syncState: SyncState;
   onStartLevel: (levelId?: number) => void;
   onRestart: () => void;
@@ -221,6 +222,7 @@ const LanguageSwitcher: React.FC<{
 export const GameHud: React.FC<GameHudProps> = ({
   snap,
   session,
+  authReady,
   syncState,
   onStartLevel,
   onRestart,
@@ -240,6 +242,37 @@ export const GameHud: React.FC<GameHudProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const tr = TRANSLATIONS[snap.language];
   const activeLevelName = tr.levelMeta[snap.levelId]?.name ?? snap.levelName;
+
+  // Enforce mandatory sign-in before accessing the game or menus
+  if (!authReady) {
+    return (
+      <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-900/25 p-4 backdrop-blur-[2px]">
+        <div className="rounded-2xl border border-slate-300 bg-[#f8faf7] px-8 py-6 text-center shadow-xl">
+          <div className="font-display text-xl font-extrabold text-slate-900">
+            Bastion · {tr.brandSub}
+          </div>
+          <div className="mt-2 text-sm font-semibold text-slate-600">{tr.authLoading}</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <AccountModal
+        language={snap.language}
+        snap={snap}
+        session={null}
+        syncState={syncState}
+        required
+        onSetLanguage={onSetLanguage}
+        onClose={() => {}}
+        onLogin={onLogin}
+        onSignup={onSignup}
+        onLogout={onLogout}
+      />
+    );
+  }
 
   const handleConfirmReset = () => {
     setConfirmReset(false);

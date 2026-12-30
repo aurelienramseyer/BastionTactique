@@ -81,6 +81,7 @@ export interface TranslationPack {
   authTabLogin: string;
   authTabSignup: string;
   authSubtitle: string;
+  authRequiredSubtitle: string;
   authUsernameLabel: string;
   authUsernamePlaceholder: string;
   authPasswordLabel: string;
@@ -202,6 +203,7 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     authTabLogin: 'Connexion',
     authTabSignup: 'Inscription',
     authSubtitle: 'Sauvegardez votre niveau, vos étoiles et tous vos upgrades pour reprendre plus tard.',
+    authRequiredSubtitle: 'Connectez-vous ou créez un compte pour jouer, sauvegarder votre progression et rejoindre le classement.',
     authUsernameLabel: 'Nom d’utilisateur',
     authUsernamePlaceholder: 'ex. aurelien_92',
     authPasswordLabel: 'Mot de passe',
@@ -354,6 +356,7 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     authTabLogin: 'Login',
     authTabSignup: 'Registrieren',
     authSubtitle: 'Speichere dein Level, deine Sterne und alle Upgrades für später.',
+    authRequiredSubtitle: 'Melde dich an oder erstelle ein Konto, um zu spielen, deinen Fortschritt zu speichern und in der Rangliste zu erscheinen.',
     authUsernameLabel: 'Benutzername',
     authUsernamePlaceholder: 'z. B. max_taktik',
     authPasswordLabel: 'Passwort',
@@ -506,6 +509,7 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     authTabLogin: 'Sign in',
     authTabSignup: 'Sign up',
     authSubtitle: 'Save your level progress, stars, and all purchased upgrades to resume anytime.',
+    authRequiredSubtitle: 'Sign in or create an account to play, save your progress, and appear on the leaderboard.',
     authUsernameLabel: 'Username',
     authUsernamePlaceholder: 'e.g. commander_42',
     authPasswordLabel: 'Password',

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, LogOut, UserCheck, X } from 'lucide-react';
 import { AuthSession, computeTotalStars } from '../game/cloudService';
-import { Language, TRANSLATIONS } from '../game/i18n';
+import { Language, LANGUAGES, TRANSLATIONS } from '../game/i18n';
 import { HudSnapshot } from '../game/types';
 
 export type SyncState = 'idle' | 'syncing' | 'saved' | 'error';
@@ -11,6 +11,8 @@ interface AccountModalProps {
   snap: HudSnapshot;
   session: AuthSession | null;
   syncState: SyncState;
+  required?: boolean;
+  onSetLanguage?: (lang: Language) => void;
   onClose: () => void;
   onLogin: (username: string, password: string) => Promise<void>;
   onSignup: (username: string, password: string) => Promise<void>;
@@ -42,6 +44,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   snap,
   session,
   syncState,
+  required = false,
+  onSetLanguage,
   onClose,
   onLogin,
   onSignup,
@@ -91,25 +95,59 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   return (
-    <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="panel-enter w-full max-w-md rounded-2xl border border-slate-300 bg-[#f8faf7] p-7 shadow-xl">
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-display text-3xl font-extrabold text-slate-900">
+    <div className="fade-enter pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]">
+      <div className="panel-enter w-full max-w-md rounded-2xl border border-slate-300 bg-[#f8faf7] p-6 shadow-xl sm:p-7">
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {required && (
+              <div className="mb-1 text-xs font-extrabold uppercase tracking-[0.18em] text-blue-600">
+                Bastion · {tr.brandSub}
+              </div>
+            )}
+            <h2 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">
               {session ? tr.authLoggedTitle : tab === 'login' ? tr.authTitleLogin : tr.authTitleSignup}
             </h2>
             {!session && (
-              <p className="mt-1 text-sm font-medium text-slate-600">{tr.authSubtitle}</p>
+              <p className="mt-1 text-sm font-medium text-slate-600">
+                {required ? tr.authRequiredSubtitle : tr.authSubtitle}
+              </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={tr.closeAria}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          {required && onSetLanguage ? (
+            <div
+              role="group"
+              aria-label={tr.languageAria}
+              className="inline-flex shrink-0 items-center rounded-xl border border-slate-300 bg-white p-0.5 shadow-xs"
+            >
+              {LANGUAGES.map((code) => {
+                const active = language === code;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => onSetLanguage(code)}
+                    aria-pressed={active}
+                    className={`rounded-lg px-2 py-1.5 text-xs font-extrabold uppercase transition-colors ${
+                      active
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {code}
+                  </button>
+                );
+              })}
+            </div>
+          ) : !required ? (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={tr.closeAria}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          ) : null}
         </div>
 
         {session ? (
