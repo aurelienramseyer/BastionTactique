@@ -38,7 +38,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
   return (
     <div className="fade-enter pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
-      <div className="panel-enter flex max-h-[92dvh] w-full max-w-xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-4 shadow-xl sm:p-7">
+      <div className="panel-enter flex max-h-[92dvh] w-full max-w-xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-3.5 shadow-xl sm:p-6">
         <div className="mb-3 flex shrink-0 items-center justify-between gap-2.5 sm:mb-5 sm:gap-4">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 sm:h-11 sm:w-11">
@@ -73,7 +73,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           </div>
         </div>
 
-        <div className="min-h-[200px] flex-1 overflow-y-auto rounded-xl border border-slate-300 bg-white">
+        <div className="min-h-[180px] flex-1 overflow-x-hidden overflow-y-auto rounded-xl border border-slate-300 bg-white">
           {loading ? (
             <div className="flex h-48 items-center justify-center text-sm font-semibold text-slate-500">
               {tr.lbLoading}
@@ -94,13 +94,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               {tr.lbEmpty}
             </div>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 border-b border-slate-200 bg-slate-100 text-xs font-bold uppercase tracking-wide text-slate-600">
+            <table className="w-full table-fixed text-left text-xs sm:text-sm">
+              <thead className="sticky top-0 border-b border-slate-200 bg-slate-100 text-[10px] font-bold uppercase tracking-tight text-slate-600 sm:text-xs sm:tracking-wide">
                 <tr>
-                  <th className="w-10 px-2.5 py-2.5 text-center sm:w-12 sm:px-4 sm:py-3">{tr.lbColRank}</th>
-                  <th className="px-2 py-2.5 sm:px-3 sm:py-3">{tr.lbColPlayer}</th>
-                  <th className="px-2 py-2.5 text-right sm:px-3 sm:py-3">{tr.lbColLevel}</th>
-                  <th className="px-2.5 py-2.5 text-right sm:px-4 sm:py-3">{tr.lbColStars}</th>
+                  <th className="w-8 px-1.5 py-2.5 text-center sm:w-12 sm:px-4 sm:py-3">{tr.lbColRank}</th>
+                  <th className="px-1.5 py-2.5 sm:px-3 sm:py-3">{tr.lbColPlayer}</th>
+                  <th className="w-[62px] px-1.5 py-2.5 text-right whitespace-nowrap sm:w-24 sm:px-3 sm:py-3">{tr.lbColLevel}</th>
+                  <th className="w-[62px] px-2 py-2.5 text-right whitespace-nowrap sm:w-24 sm:px-4 sm:py-3">{tr.lbColStars}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -120,25 +120,25 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       key={row.uid}
                       className={isMe ? 'bg-blue-50/90 font-bold' : 'hover:bg-slate-50'}
                     >
-                      <td className={`px-2.5 py-2.5 text-center font-display text-sm font-extrabold tabular-nums sm:px-4 sm:py-3 sm:text-base ${rankColor}`}>
+                      <td className={`px-1.5 py-2.5 text-center font-display text-sm font-extrabold tabular-nums sm:px-4 sm:py-3 sm:text-base ${rankColor}`}>
                         {rank}
                       </td>
-                      <td className="px-2 py-2.5 font-bold text-slate-900 sm:px-3 sm:py-3">
-                        <div className="flex items-center gap-1.5 sm:gap-2">
-                          <span className="truncate">{row.username}</span>
+                      <td className="min-w-0 px-1.5 py-2.5 font-bold text-slate-900 sm:px-3 sm:py-3">
+                        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+                          <span className="min-w-0 truncate">{row.username}</span>
                           {isMe && (
-                            <span className="shrink-0 rounded-md bg-blue-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                            <span className="shrink-0 rounded bg-blue-600 px-1 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white sm:rounded-md sm:px-1.5 sm:text-[10px]">
                               {tr.lbYouBadge}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-2.5 text-right font-extrabold text-blue-700 tabular-nums sm:px-3 sm:py-3">
+                      <td className="px-1.5 py-2.5 text-right font-extrabold text-blue-700 whitespace-nowrap tabular-nums sm:px-3 sm:py-3">
                         {tr.lvlShort(row.unlockedLevel)}
                       </td>
-                      <td className="px-2.5 py-2.5 text-right tabular-nums sm:px-4 sm:py-3">
-                        <span className="inline-flex items-center justify-end gap-1 font-extrabold text-slate-900">
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500 sm:h-4 sm:w-4" />
+                      <td className="px-2 py-2.5 text-right whitespace-nowrap tabular-nums sm:px-4 sm:py-3">
+                        <span className="inline-flex items-center justify-end gap-0.5 font-extrabold text-slate-900 sm:gap-1">
+                          <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500 sm:h-4 sm:w-4" />
                           <span>{row.totalStars}</span>
                         </span>
                       </td>
