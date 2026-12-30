@@ -101,6 +101,9 @@ export interface TranslationPack {
   authErrInvalidUsername: string;
   authErrWeakPassword: string;
   authErrInvalidCreds: string;
+  authErrUserNotFound: string;
+  authErrWrongPassword: string;
+  authErrSwitchToSignup: string;
   authErrUsernameTaken: string;
   authErrProviderDisabled: string;
   authErrTooManyRequests: string;
@@ -222,7 +225,10 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     authLogoutBtn: 'Se déconnecter',
     authErrInvalidUsername: '3 à 24 caractères (lettres, chiffres, _ ou - uniquement).',
     authErrWeakPassword: 'Le mot de passe doit contenir au moins 6 caractères.',
-    authErrInvalidCreds: 'Nom d’utilisateur ou mot de passe incorrect.',
+    authErrInvalidCreds: 'Mot de passe incorrect ou compte inexistant (vérifiez la saisie ou créez le compte).',
+    authErrUserNotFound: 'Aucun compte trouvé avec ce nom d’utilisateur.',
+    authErrWrongPassword: 'Mot de passe incorrect pour ce compte.',
+    authErrSwitchToSignup: 'Créer ce compte',
     authErrUsernameTaken: 'Ce nom d’utilisateur est déjà utilisé.',
     authErrProviderDisabled:
       'La connexion par mot de passe n’est pas encore activée dans la console Firebase (Authentication → Sign-in method → Email/Password).',
@@ -375,7 +381,10 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     authLogoutBtn: 'Abmelden',
     authErrInvalidUsername: '3 bis 24 Zeichen (nur Buchstaben, Zahlen, _ oder -).',
     authErrWeakPassword: 'Das Passwort muss mindestens 6 Zeichen lang sein.',
-    authErrInvalidCreds: 'Benutzername oder Passwort falsch.',
+    authErrInvalidCreds: 'Falsches Passwort oder Konto existiert nicht (Eingabe prüfen oder Konto erstellen).',
+    authErrUserNotFound: 'Kein Konto mit diesem Benutzernamen gefunden.',
+    authErrWrongPassword: 'Falsches Passwort für dieses Konto.',
+    authErrSwitchToSignup: 'Dieses Konto erstellen',
     authErrUsernameTaken: 'Dieser Benutzername ist bereits vergeben.',
     authErrProviderDisabled:
       'Passwort-Login ist in der Firebase Console noch nicht aktiviert (Authentication → Sign-in method → Email/Password).',
@@ -528,7 +537,10 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
     authLogoutBtn: 'Sign out',
     authErrInvalidUsername: '3 to 24 characters (letters, numbers, _ or - only).',
     authErrWeakPassword: 'Password must be at least 6 characters long.',
-    authErrInvalidCreds: 'Incorrect username or password.',
+    authErrInvalidCreds: 'Wrong password or account does not exist (check your input or create the account).',
+    authErrUserNotFound: 'No account found with that username.',
+    authErrWrongPassword: 'Incorrect password for this account.',
+    authErrSwitchToSignup: 'Create this account',
     authErrUsernameTaken: 'That username is already taken.',
     authErrProviderDisabled:
       'Email/Password login is not enabled yet in Firebase Console (Authentication → Sign-in method → Email/Password).',

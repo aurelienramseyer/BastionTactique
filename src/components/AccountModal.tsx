@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, LogOut, UserCheck, X } from 'lucide-react';
-import { AuthSession, computeTotalStars } from '../game/cloudService';
+import { AuthSession, computeTotalStars, isUsernameInPublicLeaderboard } from '../game/cloudService';
 import { Language, LANGUAGES, TRANSLATIONS } from '../game/i18n';
 import { HudSnapshot } from '../game/types';
 
@@ -19,24 +19,35 @@ interface AccountModalProps {
   onLogout: () => Promise<void>;
 }
 
-function mapAuthError(err: unknown, tr: (typeof TRANSLATIONS)[Language]): string {
+function mapAuthError(err: unknown, tr: (typeof TRANSLATIONS)[Language]): { message: string; suggestSignup?: boolean } {
   const raw = err instanceof Error ? err.message : String(err);
   const code = (err as { code?: string })?.code ?? '';
 
-  if (raw === 'INVALID_USERNAME') return tr.authErrInvalidUsername;
-  if (raw === 'WEAK_PASSWORD' || code === 'auth/weak-password') return tr.authErrWeakPassword;
-  if (code === 'auth/email-already-in-use') return tr.authErrUsernameTaken;
-  if (
-    code === 'auth/invalid-credential' ||
-    code === 'auth/wrong-password' ||
-    code === 'auth/user-not-found' ||
-    code === 'auth/invalid-email'
-  ) {
-    return tr.authErrInvalidCreds;
+  if (raw === 'INVALID_USERNAME' || code === 'auth/invalid-email') {
+    return { message: tr.authErrInvalidUsername };
   }
-  if (code === 'auth/operation-not-allowed') return tr.authErrProviderDisabled;
-  if (code === 'auth/too-many-requests') return tr.authErrTooManyRequests;
-  return tr.authErrGeneric;
+  if (raw === 'WEAK_PASSWORD' || code === 'auth/weak-password') {
+    return { message: tr.authErrWeakPassword };
+  }
+  if (code === 'auth/email-already-in-use') {
+    return { message: tr.authErrUsernameTaken };
+  }
+  if (code === 'auth/user-not-found') {
+    return { message: tr.authErrUserNotFound, suggestSignup: true };
+  }
+  if (code === 'auth/wrong-password') {
+    return { message: tr.authErrWrongPassword };
+  }
+  if (code === 'auth/invalid-credential') {
+    return { message: tr.authErrInvalidCreds, suggestSignup: true };
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return { message: tr.authErrProviderDisabled };
+  }
+  if (code === 'auth/too-many-requests') {
+    return { message: tr.authErrTooManyRequests };
+  }
+  return { message: tr.authErrGeneric };
 }
 
 export const AccountModal: React.FC<AccountModalProps> = ({
@@ -58,6 +69,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [showPwd, setShowPwd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [suggestSignup, setSuggestSignup] = useState(false);
 
   const totalStars = computeTotalStars(snap.starsByLevel);
 
@@ -65,6 +77,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     e.preventDefault();
     if (busy) return;
     setErrorMsg(null);
+    setSuggestSignup(false);
     setBusy(true);
     try {
       if (tab === 'login') {
@@ -75,7 +88,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setPassword('');
       onClose();
     } catch (err) {
-      setErrorMsg(mapAuthError(err, tr));
+      const code = (err as { code?: string })?.code ?? '';
+      if (tab === 'login' && code === 'auth/invalid-credential') {
+        const exists = await isUsernameInPublicLeaderboard(username);
+        if (exists) {
+          setErrorMsg(tr.authErrWrongPassword);
+          setSuggestSignup(false);
+        } else {
+          setErrorMsg(tr.authErrInvalidCreds);
+          setSuggestSignup(true);
+        }
+      } else {
+        const mapped = mapAuthError(err, tr);
+        setErrorMsg(mapped.message);
+        setSuggestSignup(Boolean(tab === 'login' && mapped.suggestSignup));
+      }
     } finally {
       setBusy(false);
     }
@@ -88,7 +115,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       await onLogout();
       onClose();
     } catch (err) {
-      setErrorMsg(mapAuthError(err, tr));
+      setErrorMsg(mapAuthError(err, tr).message);
+      setSuggestSignup(false);
     } finally {
       setBusy(false);
     }
@@ -201,6 +229,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 onClick={() => {
                   setTab('login');
                   setErrorMsg(null);
+                  setSuggestSignup(false);
                 }}
                 className={`h-10 rounded-lg text-sm font-extrabold transition-colors ${
                   tab === 'login'
@@ -215,6 +244,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 onClick={() => {
                   setTab('signup');
                   setErrorMsg(null);
+                  setSuggestSignup(false);
                 }}
                 className={`h-10 rounded-lg text-sm font-extrabold transition-colors ${
                   tab === 'signup'
@@ -284,7 +314,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   role="alert"
                   className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm font-semibold leading-snug text-red-700"
                 >
-                  {errorMsg}
+                  <div>{errorMsg}</div>
+                  {suggestSignup && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab('signup');
+                        setErrorMsg(null);
+                        setSuggestSignup(false);
+                      }}
+                      className="mt-1.5 inline-flex text-xs font-extrabold text-blue-700 underline underline-offset-2 hover:text-blue-900"
+                    >
+                      {tr.authErrSwitchToSignup} →
+                    </button>
+                  )}
                 </div>
               )}
 

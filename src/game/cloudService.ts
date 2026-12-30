@@ -324,6 +324,25 @@ export async function signOutUser(): Promise<void> {
   await signOut(auth);
 }
 
+export async function isUsernameInPublicLeaderboard(rawUsername: string): Promise<boolean> {
+  const target = normalizeUsername(rawUsername).toLowerCase();
+  if (!target) return false;
+  try {
+    const q = query(collection(db, 'leaderboard'), where('isPublic', '==', true), limit(100));
+    const snap = await getDocs(q);
+    let found = false;
+    snap.forEach((d) => {
+      const data = d.data() as Record<string, unknown>;
+      if (typeof data.username === 'string' && data.username.trim().toLowerCase() === target) {
+        found = true;
+      }
+    });
+    return found;
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchLeaderboard(maxRows = 50): Promise<LeaderboardRow[]> {
   const path = 'leaderboard';
   try {
