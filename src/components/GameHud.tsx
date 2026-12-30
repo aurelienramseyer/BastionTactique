@@ -691,8 +691,8 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* PAUSE MODAL */}
       {snap.mode === 'PAUSED' && (
-        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="panel-enter w-full max-w-md rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
+        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
+          <div className="panel-enter max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-300 bg-[#f8faf7] p-5 shadow-xl sm:p-8">
             <div className="mb-1 flex items-center justify-between gap-3">
               <div className="text-sm font-semibold text-slate-600">
                 {tr.lvlShort(snap.levelId)} · {activeLevelName}
@@ -799,8 +799,8 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* VICTORY MODAL */}
       {snap.mode === 'VICTORY' && (
-        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="panel-enter w-full max-w-lg rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
+        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
+          <div className="panel-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-300 bg-[#f8faf7] p-5 shadow-xl sm:p-8">
             <div className="mb-3 flex items-center justify-center gap-2">
               {[1, 2, 3].map((s) => (
                 <Star
@@ -879,14 +879,35 @@ export const GameHud: React.FC<GameHudProps> = ({
                   <span>{tr.replayBtn}</span>
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setPanel('leaderboard')}
-                className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition-colors hover:border-amber-400 hover:bg-slate-50"
-              >
-                <Trophy className="h-4 w-4 text-amber-600" />
-                <span>{tr.leaderboardBtn}</span>
-              </button>
+              {snap.levelId < snap.totalLevels ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPanel('leaderboard')}
+                    className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition-colors hover:border-amber-400 hover:bg-slate-50"
+                  >
+                    <Trophy className="h-4 w-4 text-amber-600" />
+                    <span>{tr.leaderboardBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onReturnTitle}
+                    className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50"
+                  >
+                    <Home className="h-4 w-4 text-slate-600" />
+                    <span>{tr.homeBtn}</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPanel('leaderboard')}
+                  className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition-colors hover:border-amber-400 hover:bg-slate-50"
+                >
+                  <Trophy className="h-4 w-4 text-amber-600" />
+                  <span>{tr.leaderboardBtn}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -894,8 +915,8 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* DEFEAT MODAL */}
       {snap.mode === 'DEFEAT' && (
-        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="panel-enter w-full max-w-lg rounded-2xl border border-slate-300 bg-[#f8faf7] p-8 shadow-xl">
+        <div className="fade-enter pointer-events-auto fixed inset-0 flex items-center justify-center bg-slate-900/40 p-2.5 sm:p-4">
+          <div className="panel-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-300 bg-[#f8faf7] p-5 shadow-xl sm:p-8">
             <div className="mb-1 text-center text-sm font-bold text-red-700">
               {tr.lvlShort(snap.levelId)} · {activeLevelName}
             </div>
