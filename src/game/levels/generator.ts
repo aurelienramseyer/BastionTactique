@@ -47,8 +47,67 @@ function round(v: number): number {
   return Math.round(v);
 }
 
+function distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 0.0001) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function buildRiverPath(
+  baseX: number,
+  amp: number,
+  freq: number,
+  phase: number,
+  skew = 0
+): { x: number; y: number }[] {
+  const pts: { x: number; y: number }[] = [];
+  const yMin = -320;
+  const yMax = 920;
+  const steps = 20;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const y = yMin + (yMax - yMin) * t;
+    const x = baseX + Math.sin(t * Math.PI * 2 * freq + phase) * amp + ((y - 300) / 600) * skew;
+    pts.push({ x: round(x), y: round(y) });
+  }
+  return pts;
+}
+
+function buildForkedArmPath(
+  centerX: number,
+  side: -1 | 1,
+  bulge: number
+): { x: number; y: number }[] {
+  const pts: { x: number; y: number }[] = [];
+  const yMin = -320;
+  const yMax = 920;
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const y = yMin + (yMax - yMin) * t;
+    const dy = (y - 300) / 145;
+    const split = Math.exp(-dy * dy); // smooth Gaussian split around island center (500, 300)
+    const gentleMeander = Math.sin(t * Math.PI * 2 * 1.1) * 14 * (1 - split * 0.85);
+    const x = centerX + side * bulge * split + gentleMeander;
+    pts.push({ x: round(x), y: round(y) });
+  }
+  return pts;
+}
+
 function isPointInWaterZones(x: number, y: number, zones: WaterZone[], pad = 0): boolean {
   for (const w of zones) {
+    if (w.path && w.path.length >= 2 && w.width) {
+      const half = w.width * 0.5 + pad;
+      for (let i = 0; i < w.path.length - 1; i++) {
+        if (distToSegment(x, y, w.path[i].x, w.path[i].y, w.path[i + 1].x, w.path[i + 1].y) <= half) {
+          return true;
+        }
+      }
+      continue;
+    }
     const dx = x - w.x;
     const dy = y - w.y;
     const cos = Math.cos(-w.rot);
@@ -393,29 +452,42 @@ export function generateLevel(id: number): LevelDef {
 
   if (archetype === 'river_split') {
     requiresBridges = true;
-    const tilt = randRange(rng, -0.08, 0.08);
-    water = [{ x: 500, y: 300, rx: 48, ry: 375, rot: tilt }];
+    const phase = randRange(rng, 0, Math.PI * 2);
+    const skew = randRange(rng, -34, 34);
+    water = [
+      {
+        x: 500,
+        y: 300,
+        rx: 32,
+        ry: 620,
+        rot: 0,
+        path: buildRiverPath(500, 26, 1.35, phase, skew),
+        width: 62,
+      },
+    ];
     pushTower({ id: 'p1', x: 155, y: 195, faction: 'player', type: rng() > 0.5 ? 'factory' : 'normal', level: 2, troops: 19 });
     pushTower({ id: 'p2', x: 165, y: 405, faction: 'player', type: 'normal', level: 1, troops: 15 });
-    pushTower({ id: 'n1', x: 350, y: 175 + jitterY() * 0.6, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
-    pushTower({ id: 'n2', x: 345, y: 420 - jitterY() * 0.6, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
-    pushTower({ id: 'n3', x: 655, y: 180 + jitterY() * 0.6, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
-    pushTower({ id: 'n4', x: 650, y: 425 - jitterY() * 0.6, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n1', x: 345, y: 175 + jitterY() * 0.6, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 340, y: 420 - jitterY() * 0.6, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
+    pushTower({ id: 'n3', x: 660, y: 180 + jitterY() * 0.6, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
+    pushTower({ id: 'n4', x: 655, y: 425 - jitterY() * 0.6, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
     pushTower({ id: 'e1', x: 845, y: 195, faction: 'enemyA', type: 'fortress', level: 2, troops: 18 });
     pushTower({ id: 'e2', x: 835, y: 405, faction: 'enemyA', type: 'normal', level: 1, troops: 14 });
     pushNode(265, 300, 'gold');
     pushNode(735, 300, 'gold');
-    pushNode(390, 300, 'silver');
-    pushNode(610, 300, 'silver');
+    pushNode(380, 300, 'silver');
+    pushNode(620, 300, 'silver');
     pushMine(310, 235);
     pushMine(690, 365);
   } else if (archetype === 'river_island_neutral') {
     requiresBridges = true;
     const islandType: TowerType = rng() > 0.45 ? 'factory' : 'fortress';
     water = [
-      { x: 500, y: 300, rx: 46, ry: 375, rot: 0 },
-      // Central widened basin creating a dry island surrounded by water
-      { x: 500, y: 300, rx: 108, ry: 108, rot: 0, innerRx: 46, innerRy: 46 },
+      // Graceful forked river splitting around the central island (like a real river island!)
+      { x: 500, y: 300, rx: 28, ry: 620, rot: 0, path: buildForkedArmPath(500, -1, 66), width: 54 },
+      { x: 500, y: 300, rx: 28, ry: 620, rot: 0, path: buildForkedArmPath(500, 1, 66), width: 54 },
+      // Inner channel collar guarantees water wraps seamlessly around top/bottom of island
+      { x: 500, y: 300, rx: 78, ry: 88, rot: 0, innerRx: 46, innerRy: 46 },
     ];
     pushTower({ id: 'p1', x: 150, y: 200, faction: 'player', type: 'normal', level: 2, troops: 19 });
     pushTower({ id: 'p2', x: 155, y: 400, faction: 'player', type: 'factory', level: 1, troops: 14 });
@@ -436,10 +508,19 @@ export function generateLevel(id: number): LevelDef {
     requiresBridges = true;
     const moatY = rng() > 0.5 ? 185 : 415;
     const mainY = moatY < 300 ? 405 : 195;
+    const phase = randRange(rng, 0, Math.PI * 2);
     water = [
-      { x: 525, y: 300, rx: 46, ry: 375, rot: randRange(rng, -0.04, 0.04) },
-      // Special player tower surrounded by a moat on the player's bank!
-      { x: 205, y: moatY, rx: 86, ry: 86, rot: 0, innerRx: 44, innerRy: 44 },
+      {
+        x: 525,
+        y: 300,
+        rx: 32,
+        ry: 620,
+        rot: 0,
+        path: buildRiverPath(525, 24, 1.3, phase, randRange(rng, -24, 24)),
+        width: 60,
+      },
+      // Special player tower surrounded by a neat water moat on the player's bank!
+      { x: 205, y: moatY, rx: 78, ry: 78, rot: 0, innerRx: 44, innerRy: 44 },
     ];
     pushTower({ id: 'p1', x: 165, y: mainY, faction: 'player', type: 'normal', level: 2, troops: 20 });
     pushTower({ id: 'p2', x: 205, y: moatY, faction: 'player', type: rng() > 0.4 ? 'factory' : 'fortress', level: 2, troops: 18 });
@@ -458,10 +539,19 @@ export function generateLevel(id: number): LevelDef {
     requiresBridges = true;
     const moatY = rng() > 0.5 ? 200 : 400;
     const openY = moatY < 300 ? 410 : 190;
+    const phase = randRange(rng, 0, Math.PI * 2);
     water = [
-      { x: 475, y: 300, rx: 46, ry: 375, rot: randRange(rng, -0.04, 0.04) },
+      {
+        x: 475,
+        y: 300,
+        rx: 32,
+        ry: 620,
+        rot: 0,
+        path: buildRiverPath(475, 24, 1.3, phase, randRange(rng, -24, 24)),
+        width: 60,
+      },
       // Special enemy bastion surrounded by water on the rival's bank!
-      { x: 795, y: moatY, rx: 88, ry: 88, rot: 0, innerRx: 44, innerRy: 44 },
+      { x: 795, y: moatY, rx: 78, ry: 78, rot: 0, innerRx: 44, innerRy: 44 },
     ];
     pushTower({ id: 'p1', x: 150, y: 195, faction: 'player', type: 'normal', level: 2, troops: 20 });
     pushTower({ id: 'p2', x: 155, y: 405, faction: 'player', type: 'factory', level: 1, troops: 15 });
@@ -480,12 +570,21 @@ export function generateLevel(id: number): LevelDef {
     requiresBridges = true;
     const pMoatY = 195;
     const eMoatY = 405;
+    const phase = randRange(rng, 0, Math.PI * 2);
     water = [
-      { x: 500, y: 300, rx: 44, ry: 375, rot: 0 },
+      {
+        x: 500,
+        y: 300,
+        rx: 32,
+        ry: 620,
+        rot: 0,
+        path: buildRiverPath(500, 26, 1.35, phase, 0),
+        width: 58,
+      },
       // Isolated special tower on the player's side
-      { x: 200, y: pMoatY, rx: 84, ry: 84, rot: 0, innerRx: 43, innerRy: 43 },
+      { x: 200, y: pMoatY, rx: 76, ry: 76, rot: 0, innerRx: 43, innerRy: 43 },
       // Isolated special tower on the enemy's side
-      { x: 800, y: eMoatY, rx: 84, ry: 84, rot: 0, innerRx: 43, innerRy: 43 },
+      { x: 800, y: eMoatY, rx: 76, ry: 76, rot: 0, innerRx: 43, innerRy: 43 },
     ];
     pushTower({ id: 'p1', x: 200, y: pMoatY, faction: 'player', type: 'factory', level: 2, troops: 18 });
     pushTower({ id: 'p2', x: 155, y: 410, faction: 'player', type: 'normal', level: 2, troops: 19 });

@@ -501,61 +501,9 @@ export class TowerWarEngine {
       }
     }
 
-    // Water canals / ponds / island moats
-    if (this.currentLevel.water) {
-      // Pass 1: draw outer shore borders
-      for (const w of this.currentLevel.water) {
-        g.save();
-        g.translate(w.x, w.y);
-        g.rotate(w.rot);
-        g.fillStyle = theme.waterEdge;
-        g.beginPath();
-        g.ellipse(0, 0, w.rx + 6, w.ry + 6, 0, 0, Math.PI * 2);
-        g.fill();
-        g.restore();
-      }
-      // Pass 2: draw merged water bodies
-      for (const w of this.currentLevel.water) {
-        g.save();
-        g.translate(w.x, w.y);
-        g.rotate(w.rot);
-        g.fillStyle = theme.water;
-        g.beginPath();
-        g.ellipse(0, 0, w.rx, w.ry, 0, 0, Math.PI * 2);
-        g.fill();
-        // Inner soft shallow highlight (skip ring highlight on moats so island cutout looks crisp)
-        if (!w.innerRx || !w.innerRy) {
-          g.fillStyle = 'rgba(255,255,255,0.22)';
-          g.beginPath();
-          g.ellipse(-w.rx * 0.14, -w.ry * 0.08, w.rx * 0.56, w.ry * 0.72, 0, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.restore();
-      }
-      // Pass 3: stamp dry-land islands inside moat water zones
-      for (const w of this.currentLevel.water) {
-        if (!w.innerRx || !w.innerRy) continue;
-        g.save();
-        g.translate(w.x, w.y);
-        g.rotate(w.rot);
-        // Inner sandy bank ring
-        g.fillStyle = theme.waterEdge;
-        g.beginPath();
-        g.ellipse(0, 0, w.innerRx + 5, w.innerRy + 5, 0, 0, Math.PI * 2);
-        g.fill();
-        // Dry island plateau
-        g.fillStyle = theme.bgBase;
-        g.beginPath();
-        g.ellipse(0, 0, w.innerRx, w.innerRy, 0, 0, Math.PI * 2);
-        g.fill();
-        // Subtle inner grass/accent sheen
-        g.fillStyle = theme.bgAccent;
-        g.globalAlpha = 0.55;
-        g.beginPath();
-        g.ellipse(-3, -3, w.innerRx * 0.78, w.innerRy * 0.78, 0, 0, Math.PI * 2);
-        g.fill();
-        g.restore();
-      }
+    // Water canals / ponds / island moats (skip for buildable-river levels so they draw unclipped past screen edges)
+    if (this.currentLevel.water && !this.currentLevel.requiresBridges) {
+      this.renderWaterZones(g);
     }
 
     // Bridges across water
@@ -1097,6 +1045,132 @@ export class TowerWarEngine {
     return best;
   }
 
+  private distToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 0.0001) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  private traceSmoothPolyline(g: CanvasRenderingContext2D, pts: { x: number; y: number }[], offsetX = 0) {
+    if (pts.length < 2) return;
+    g.beginPath();
+    g.moveTo(pts[0].x + offsetX, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5 + offsetX;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      g.quadraticCurveTo(pts[i].x + offsetX, pts[i].y, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    g.lineTo(last.x + offsetX, last.y);
+  }
+
+  private renderWaterZones(g: CanvasRenderingContext2D) {
+    const zones = this.currentLevel.water;
+    if (!zones || zones.length === 0) return;
+    const theme = this.currentLevel.theme;
+
+    g.save();
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    // Pass 1: outer sandy/pebble shore borders for all zones
+    for (const w of zones) {
+      if (w.path && w.path.length >= 2 && w.width) {
+        this.traceSmoothPolyline(g, w.path);
+        g.strokeStyle = theme.waterEdge;
+        g.lineWidth = w.width + 14;
+        g.stroke();
+        // Subtle wet bank rim shadow
+        g.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+        g.lineWidth = w.width + 3;
+        g.stroke();
+      } else {
+        g.save();
+        g.translate(w.x, w.y);
+        g.rotate(w.rot);
+        g.fillStyle = theme.waterEdge;
+        g.beginPath();
+        g.ellipse(0, 0, w.rx + 7, w.ry + 7, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = 'rgba(15, 23, 42, 0.12)';
+        g.beginPath();
+        g.ellipse(0, 0, w.rx + 1.5, w.ry + 1.5, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    }
+
+    // Pass 2: merged main water bodies
+    for (const w of zones) {
+      if (w.path && w.path.length >= 2 && w.width) {
+        this.traceSmoothPolyline(g, w.path);
+        g.strokeStyle = theme.water;
+        g.lineWidth = w.width;
+        g.stroke();
+      } else {
+        g.save();
+        g.translate(w.x, w.y);
+        g.rotate(w.rot);
+        g.fillStyle = theme.water;
+        g.beginPath();
+        g.ellipse(0, 0, w.rx, w.ry, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    }
+
+    // Pass 3: subtle depth channel (thalweg) & bank highlight ribbons so rivers look alive
+    for (const w of zones) {
+      if (w.path && w.path.length >= 2 && w.width) {
+        this.traceSmoothPolyline(g, w.path);
+        g.strokeStyle = 'rgba(29, 78, 216, 0.13)';
+        g.lineWidth = w.width * 0.44;
+        g.stroke();
+
+        this.traceSmoothPolyline(g, w.path, -w.width * 0.22);
+        g.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        g.lineWidth = Math.max(3, w.width * 0.14);
+        g.stroke();
+      } else if (!w.innerRx || !w.innerRy) {
+        g.save();
+        g.translate(w.x, w.y);
+        g.rotate(w.rot);
+        g.fillStyle = 'rgba(255,255,255,0.22)';
+        g.beginPath();
+        g.ellipse(-w.rx * 0.14, -w.ry * 0.08, w.rx * 0.56, w.ry * 0.72, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    }
+
+    // Pass 4: stamp dry-land islands cleanly inside moats / forked river islands
+    for (const w of zones) {
+      if (!w.innerRx || !w.innerRy) continue;
+      g.save();
+      g.translate(w.x, w.y);
+      g.rotate(w.rot);
+      g.fillStyle = theme.waterEdge;
+      g.beginPath();
+      g.ellipse(0, 0, w.innerRx + 6, w.innerRy + 6, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = theme.bgBase;
+      g.beginPath();
+      g.ellipse(0, 0, w.innerRx, w.innerRy, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = theme.bgAccent;
+      g.globalAlpha = 0.55;
+      g.beginPath();
+      g.ellipse(-2, -2, w.innerRx * 0.78, w.innerRy * 0.78, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+
+    g.restore();
+  }
+
   private isPointInWater(x: number, y: number): boolean {
     const zones = this.currentLevel.water;
     if (!zones || zones.length === 0) return false;
@@ -1114,6 +1188,15 @@ export class TowerWarEngine {
       }
     }
     for (const w of zones) {
+      if (w.path && w.path.length >= 2 && w.width) {
+        const half = w.width * 0.5;
+        for (let i = 0; i < w.path.length - 1; i++) {
+          if (this.distToSegment(x, y, w.path[i].x, w.path[i].y, w.path[i + 1].x, w.path[i + 1].y) <= half) {
+            return true;
+          }
+        }
+        continue;
+      }
       const dx = x - w.x;
       const dy = y - w.y;
       const cos = Math.cos(-w.rot);
@@ -2336,7 +2419,12 @@ export class TowerWarEngine {
     // 1. Cached terrain background
     g.drawImage(this.bgCache, 0, 0, WORLD_W, WORLD_H);
 
-    // 2. Subtle animated water shimmer ripples
+    // 1b. Meandering rivers & island moats (drawn unclipped so rivers flow seamlessly off every screen edge)
+    if (this.currentLevel.water && this.currentLevel.requiresBridges) {
+      this.renderWaterZones(g);
+    }
+
+    // 2. Subtle animated water shimmer ripples / downstream flow streaks
     this.renderWaterShimmer(g);
 
     // 2b. Subtle scorch craters left behind AFTER hidden mines detonate (armed mines remain 100% invisible)
@@ -2405,29 +2493,48 @@ export class TowerWarEngine {
   private renderWaterShimmer(g: CanvasRenderingContext2D) {
     if (!this.currentLevel.water) return;
     g.save();
-    g.strokeStyle = 'rgba(255, 255, 255, 0.34)';
-    g.lineWidth = 2;
     g.lineCap = 'round';
+    g.lineJoin = 'round';
     for (const w of this.currentLevel.water) {
+      if (w.path && w.path.length >= 2 && w.width) {
+        // Two gentle animated current streaks flowing downstream along the river curve
+        const flowSpeed = 24;
+        g.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+        g.lineWidth = 2.0;
+        g.setLineDash([18, 36]);
+        g.lineDashOffset = -this.totalTime * flowSpeed;
+        this.traceSmoothPolyline(g, w.path, -w.width * 0.16);
+        g.stroke();
+
+        g.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        g.lineWidth = 1.6;
+        g.setLineDash([12, 42]);
+        g.lineDashOffset = -this.totalTime * (flowSpeed * 0.8) - 22;
+        this.traceSmoothPolyline(g, w.path, w.width * 0.18);
+        g.stroke();
+        g.setLineDash([]);
+        continue;
+      }
       if (w.innerRx && w.innerRy) {
-        // Gentle concentric ring ripple around island moats
+        // Gentle curved ring currents swirling around island moats
         const rMidX = (w.rx + w.innerRx) * 0.5;
         const rMidY = (w.ry + w.innerRy) * 0.5;
+        g.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+        g.lineWidth = 1.8;
         for (let i = 0; i < 4; i++) {
-          const ang = this.totalTime * 0.35 + i * (Math.PI / 2);
-          const rx = Math.cos(ang) * rMidX;
-          const ry = Math.sin(ang) * rMidY;
+          const startAng = this.totalTime * 0.28 + i * (Math.PI / 2);
           g.save();
-          g.translate(w.x + rx, w.y + ry);
-          g.rotate(ang + Math.PI / 2);
+          g.translate(w.x, w.y);
+          g.rotate(w.rot);
           g.beginPath();
-          g.moveTo(-8, 0);
-          g.lineTo(8, 0);
+          g.ellipse(0, 0, rMidX, rMidY, 0, startAng, startAng + 0.42);
           g.stroke();
           g.restore();
         }
         continue;
       }
+      g.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+      g.lineWidth = 2;
       for (let i = 0; i < 4; i++) {
         const phase = this.totalTime * 0.9 + i * 1.7;
         const ry = ((i - 1.5) * w.ry * 0.42) + Math.sin(phase) * 8;

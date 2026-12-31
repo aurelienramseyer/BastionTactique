@@ -115,6 +115,9 @@ export interface WaterZone {
   rot: number;
   innerRx?: number; // optional dry island cutout for moat rings around special towers
   innerRy?: number;
+  // Optional meandering river centerline (overrides ellipse shape for realistic flowing rivers)
+  path?: { x: number; y: number }[];
+  width?: number;   // full channel width in world pixels
 }
 
 export interface BridgeProp {
