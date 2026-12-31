@@ -23,6 +23,8 @@ import { getDefaultSave } from './storage';
 import { MAX_UPGRADE_LEVEL, SaveData } from './types';
 
 const SYNTHETIC_DOMAIN = 'spacewar.local';
+export const ADMIN_USERNAME = 'admin';
+export const ADMIN_EMAIL = `${ADMIN_USERNAME}@${SYNTHETIC_DOMAIN}`;
 export const USERNAME_REGEX = /^[a-zA-Z0-9_-]{3,24}$/;
 
 export interface LeaderboardRow {
@@ -36,6 +38,19 @@ export interface LeaderboardRow {
 export interface AuthSession {
   uid: string;
   username: string;
+  isAdmin?: boolean;
+}
+
+export async function checkIsAdminUser(user: User): Promise<boolean> {
+  if ((user.email ?? '').trim().toLowerCase() === ADMIN_EMAIL) {
+    return true;
+  }
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return snap.exists() && snap.data()?.active === true;
+  } catch {
+    return false;
+  }
 }
 
 export function normalizeUsername(raw: string): string {
@@ -210,15 +225,17 @@ export async function syncProgressToCloud(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      batch.set(lbRef, {
-        uid,
-        username: safeUsername,
-        unlockedLevel,
-        highestCompletedLevel,
-        totalStars,
-        isPublic: true,
-        updatedAt: serverTimestamp(),
-      });
+      if (!session.isAdmin) {
+        batch.set(lbRef, {
+          uid,
+          username: safeUsername,
+          unlockedLevel,
+          highestCompletedLevel,
+          totalStars,
+          isPublic: true,
+          updatedAt: serverTimestamp(),
+        });
+      }
     } else {
       const saveSnap = await getDoc(saveRef);
       if (!saveSnap.exists()) {
@@ -252,24 +269,26 @@ export async function syncProgressToCloud(
         });
       }
 
-      const lbSnap = await getDoc(lbRef);
-      if (!lbSnap.exists()) {
-        batch.set(lbRef, {
-          uid,
-          username: safeUsername,
-          unlockedLevel,
-          highestCompletedLevel,
-          totalStars,
-          isPublic: true,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        batch.update(lbRef, {
-          unlockedLevel,
-          highestCompletedLevel,
-          totalStars,
-          updatedAt: serverTimestamp(),
-        });
+      if (!session.isAdmin) {
+        const lbSnap = await getDoc(lbRef);
+        if (!lbSnap.exists()) {
+          batch.set(lbRef, {
+            uid,
+            username: safeUsername,
+            unlockedLevel,
+            highestCompletedLevel,
+            totalStars,
+            isPublic: true,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.update(lbRef, {
+            unlockedLevel,
+            highestCompletedLevel,
+            totalStars,
+            updatedAt: serverTimestamp(),
+          });
+        }
       }
     }
     await batch.commit();
@@ -292,7 +311,8 @@ export async function signUpWithUsername(
   }
   const cred = await createUserWithEmailAndPassword(auth, usernameToEmail(username), password);
   await updateProfile(cred.user, { displayName: username });
-  const session: AuthSession = { uid: cred.user.uid, username };
+  const isAdmin = await checkIsAdminUser(cred.user);
+  const session: AuthSession = { uid: cred.user.uid, username, isAdmin };
   await syncProgressToCloud(session, currentLocalSave, true);
   return { session, save: currentLocalSave };
 }
@@ -307,15 +327,20 @@ export async function signInWithUsername(
     throw new Error('INVALID_USERNAME');
   }
   const cred = await signInWithEmailAndPassword(auth, usernameToEmail(username), password);
+  const isAdmin = await checkIsAdminUser(cred.user);
   const existing = await loadCloudSave(cred.user.uid);
   if (existing) {
     const resolvedUsername = existing.username || extractUsernameFromUser(cred.user);
     return {
-      session: { uid: cred.user.uid, username: resolvedUsername },
+      session: { uid: cred.user.uid, username: resolvedUsername, isAdmin },
       save: existing.save,
     };
   }
-  const session: AuthSession = { uid: cred.user.uid, username: extractUsernameFromUser(cred.user) };
+  const session: AuthSession = {
+    uid: cred.user.uid,
+    username: extractUsernameFromUser(cred.user),
+    isAdmin,
+  };
   await syncProgressToCloud(session, fallbackLocalSave, true);
   return { session, save: fallbackLocalSave };
 }

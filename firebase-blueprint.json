@@ -133,6 +133,18 @@
         "isPublic",
         "updatedAt"
       ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Console-managed admin role flag unlocking all campaign levels for testing.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Whether this user UID has admin test access."
+        }
+      },
+      "required": ["active"]
     }
   },
   "firestore": {
@@ -143,6 +155,10 @@
     "/leaderboard/{userId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
       "description": "Public, PII-free ranking entries ordered by level reached then total stars."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Console-managed owner-read-only admin role flags granting access to all levels for testing."
     }
   }
 }

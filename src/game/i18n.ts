@@ -108,6 +108,8 @@ export interface TranslationPack {
   authErrProviderDisabled: string;
   authErrTooManyRequests: string;
   authErrGeneric: string;
+  adminBadge: string;
+  adminUnlockedSub: (total: number) => string;
   lbTitle: string;
   lbSub: string;
   lbColRank: string;
@@ -234,6 +236,8 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
       'La connexion par mot de passe n’est pas encore activée dans la console Firebase (Authentication → Sign-in method → Email/Password).',
     authErrTooManyRequests: 'Trop de tentatives. Réessayez dans quelques instants.',
     authErrGeneric: 'Connexion impossible pour le moment. Réessayez.',
+    adminBadge: 'ADMIN',
+    adminUnlockedSub: (total) => `Mode test : tous les ${total} niveaux sont débloqués.`,
     lbTitle: 'Classement',
     lbSub: 'Classés par niveau atteint, puis par nombre d’étoiles',
     lbColRank: '#',
@@ -390,6 +394,8 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
       'Passwort-Login ist in der Firebase Console noch nicht aktiviert (Authentication → Sign-in method → Email/Password).',
     authErrTooManyRequests: 'Zu viele Versuche. Bitte kurz warten.',
     authErrGeneric: 'Anmeldung derzeit nicht möglich.',
+    adminBadge: 'ADMIN',
+    adminUnlockedSub: (total) => `Testmodus: alle ${total} Level sind freigeschaltet.`,
     lbTitle: 'Rangliste',
     lbSub: 'Sortiert nach erreichtem Level und dann nach Sternen',
     lbColRank: '#',
@@ -546,6 +552,8 @@ export const TRANSLATIONS: Record<Language, TranslationPack> = {
       'Email/Password login is not enabled yet in Firebase Console (Authentication → Sign-in method → Email/Password).',
     authErrTooManyRequests: 'Too many attempts. Please wait a moment.',
     authErrGeneric: 'Unable to sign in right now. Please try again.',
+    adminBadge: 'ADMIN',
+    adminUnlockedSub: (total) => `Test mode: all ${total} levels are unlocked.`,
     lbTitle: 'Leaderboard',
     lbSub: 'Ranked by level reached, then total stars earned',
     lbColRank: '#',

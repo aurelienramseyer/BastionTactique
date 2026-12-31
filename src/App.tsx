@@ -4,6 +4,7 @@ import { SyncState } from './components/AccountModal';
 import { GameHud } from './components/GameHud';
 import {
   AuthSession,
+  checkIsAdminUser,
   computeTotalStars,
   extractUsernameFromUser,
   loadCloudSave,
@@ -177,7 +178,9 @@ export default function App() {
       }
 
       const fallbackName = extractUsernameFromUser(user);
-      const interimSession: AuthSession = { uid: user.uid, username: fallbackName };
+      const isAdmin = await checkIsAdminUser(user);
+      if (!active || auth.currentUser?.uid !== user.uid) return;
+      const interimSession: AuthSession = { uid: user.uid, username: fallbackName, isAdmin };
       sessionRef.current = interimSession;
       setSession(interimSession);
       setSyncState('syncing');
@@ -190,6 +193,7 @@ export default function App() {
           const resolvedSession: AuthSession = {
             uid: user.uid,
             username: cloud.username || fallbackName,
+            isAdmin,
           };
           sessionRef.current = resolvedSession;
           setSession(resolvedSession);

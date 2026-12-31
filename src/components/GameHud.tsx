@@ -484,6 +484,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         {panel === 'levels' && (
           <LevelSelectModal
             snap={snap}
+            isAdmin={Boolean(session?.isAdmin)}
             onClose={() => setPanel('none')}
             onSelectLevel={closeAndStart}
           />
@@ -995,9 +996,10 @@ export const GameHud: React.FC<GameHudProps> = ({
 // --- Chapter-Paginated Level Selection Modal (scales cleanly to hundreds of levels) ---
 const LevelSelectModal: React.FC<{
   snap: HudSnapshot;
+  isAdmin: boolean;
   onClose: () => void;
   onSelectLevel: (id: number) => void;
-}> = ({ snap, onClose, onSelectLevel }) => {
+}> = ({ snap, isAdmin, onClose, onSelectLevel }) => {
   const tr = TRANSLATIONS[snap.language];
   const totalChapters = getChapterCount();
   const [chapter, setChapter] = useState(() => getChapterForLevel(snap.unlockedLevel));
@@ -1012,11 +1014,20 @@ const LevelSelectModal: React.FC<{
       <div className="panel-enter flex max-h-[92dvh] w-full max-w-4xl flex-col rounded-2xl border border-slate-300 bg-[#f8faf7] p-4 shadow-xl sm:p-7">
         <div className="mb-3 flex shrink-0 items-center justify-between gap-3 sm:mb-4">
           <div className="min-w-0">
-            <h2 className="truncate font-display text-xl font-extrabold text-slate-900 sm:text-3xl">
-              {tr.chooseLevelTitle}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="truncate font-display text-xl font-extrabold text-slate-900 sm:text-3xl">
+                {tr.chooseLevelTitle}
+              </h2>
+              {isAdmin && (
+                <span className="shrink-0 rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white sm:text-xs">
+                  {tr.adminBadge}
+                </span>
+              )}
+            </div>
             <p className="truncate text-xs text-slate-600 sm:text-base">
-              {tr.chooseLevelSub(snap.unlockedLevel, LEVELS.length)}
+              {isAdmin
+                ? tr.adminUnlockedSub(LEVELS.length)
+                : tr.chooseLevelSub(snap.unlockedLevel, LEVELS.length)}
             </p>
           </div>
           <button
@@ -1047,7 +1058,7 @@ const LevelSelectModal: React.FC<{
               const chStart = chLevels[0]?.id ?? 1;
               const chEnd = chLevels[chLevels.length - 1]?.id ?? chStart;
               const active = ch === chapter;
-              const chLocked = chStart > snap.unlockedLevel;
+              const chLocked = !isAdmin && chStart > snap.unlockedLevel;
               return (
                 <button
                   key={ch}
@@ -1094,7 +1105,7 @@ const LevelSelectModal: React.FC<{
 
         <div className="grid min-h-0 flex-1 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-5 sm:gap-3">
           {levels.map((lvl) => {
-            const unlocked = lvl.id <= snap.unlockedLevel;
+            const unlocked = isAdmin || lvl.id <= snap.unlockedLevel;
             const stars = snap.starsByLevel[lvl.id] ?? 0;
             const best = snap.bestTimeByLevel[lvl.id];
             const lvlName = getLevelDisplayName(lvl, snap.language);

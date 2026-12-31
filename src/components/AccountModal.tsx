@@ -188,8 +188,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   {tr.authConnectedAs}
                 </div>
-                <div className="truncate font-display text-xl font-extrabold text-slate-900">
-                  {session.username}
+                <div className="flex items-center gap-2">
+                  <div className="truncate font-display text-xl font-extrabold text-slate-900">
+                    {session.username}
+                  </div>
+                  {session.isAdmin && (
+                    <span className="shrink-0 rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                      {tr.adminBadge}
+                    </span>
+                  )}
                 </div>
                 <div className="mt-0.5 text-xs font-bold text-blue-700 tabular-nums">
                   {tr.authProgressLine(snap.unlockedLevel, totalStars, snap.gold)}

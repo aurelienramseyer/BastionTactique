@@ -216,5 +216,14 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    // --- Console-Managed Admin Role Flags (never writable by clients) ---
+    match /admins/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId;
+
+      allow list, create, update, delete: if false;
+    }
   }
 }
