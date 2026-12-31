@@ -422,10 +422,15 @@ export const WORLD_H = 600;
 
 export const MAX_UPGRADE_LEVEL = 10000;
 export const UPGRADE_CURVE_K = 4;
+export const UPGRADE_LOG_WEIGHT = 0.075;
+export const UPGRADE_LOG_SCALE = 10;
 
-export function getAsymptoticBonus(level: number, cap: number, k = UPGRADE_CURVE_K): number {
+// Unbounded progression: closely matches n/(n+4) for levels 1..15, then grows
+// logarithmically without cap (~+100% around level 900 for Fortifications 0.75).
+export function getAsymptoticBonus(level: number, base: number, k = UPGRADE_CURVE_K): number {
   const n = Math.max(0, Math.floor(level) - 1);
-  return cap * (n / (n + k));
+  if (n === 0) return 0;
+  return base * (n / (n + k) + UPGRADE_LOG_WEIGHT * Math.log(1 + n / UPGRADE_LOG_SCALE));
 }
 
 export function formatUpgradePercent(fraction: number): string {
@@ -450,8 +455,8 @@ export const UPGRADE_META: Record<
     shortDesc: 'Vitesse de génération des unités',
     baseCost: 50,
     costGrowth: 1.28,
-    primaryCap: 0.7, // +70% max theoretical spawn rate
-    secondaryCap: 0.45, // +45% max theoretical dispatch cadence
+    primaryCap: 0.7, // reference scale (~+93.4% at level 900, unbounded)
+    secondaryCap: 0.45, // reference scale for dispatch cadence
     effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.7)),
   },
   defense: {
@@ -459,7 +464,7 @@ export const UPGRADE_META: Record<
     shortDesc: 'Résistance de toutes vos tours',
     baseCost: 55,
     costGrowth: 1.28,
-    primaryCap: 0.75, // +75% max theoretical tower defense
+    primaryCap: 0.75, // reference scale (+100.0% at level 900, unbounded)
     secondaryCap: 0,
     effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.75)),
   },
@@ -468,7 +473,7 @@ export const UPGRADE_META: Record<
     shortDesc: 'Déplacement des escouades',
     baseCost: 45,
     costGrowth: 1.28,
-    primaryCap: 0.6, // +60% max theoretical unit speed
+    primaryCap: 0.6, // reference scale (~+80.0% at level 900, unbounded)
     secondaryCap: 0,
     effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.6)),
   },
@@ -477,8 +482,8 @@ export const UPGRADE_META: Record<
     shortDesc: 'Cadence & portée des bastions',
     baseCost: 60,
     costGrowth: 1.28,
-    primaryCap: 0.85, // +85% max theoretical artillery fire rate
-    secondaryCap: 0.45, // +45% max theoretical artillery range
+    primaryCap: 0.85, // reference scale (~+113.4% at level 900, unbounded)
+    secondaryCap: 0.45, // reference scale for artillery range
     effectLabel: (lvl) => formatUpgradePercent(getAsymptoticBonus(lvl, 0.85)),
   },
 };
@@ -497,7 +502,9 @@ export function getUpgradeBonus(
 export function getUpgradeCost(key: UpgradeKey, currentLevel: number): number {
   const meta = UPGRADE_META[key];
   if (currentLevel >= MAX_UPGRADE_LEVEL) return 0;
-  const raw = meta.baseCost * Math.pow(meta.costGrowth, Math.max(0, currentLevel - 1));
+  const n = Math.max(0, Math.floor(currentLevel) - 1);
+  // Matches early costs (L1: 50, L2: 65, L3: 80 for baseCost 50) then grows logarithmically
+  const raw = meta.baseCost * (1 + 3.5 * Math.log(1 + 0.1 * n));
   return Math.max(5, Math.round(raw / 5) * 5);
 }
 

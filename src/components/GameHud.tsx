@@ -1194,22 +1194,21 @@ const UpgradesModal: React.FC<{
 
         <div className="flex-1 divide-y divide-slate-200 overflow-y-auto border-y border-slate-200 pr-0.5">
           {UPGRADE_KEYS.map((key) => {
-            const meta = UPGRADE_META[key];
             const textMeta = tr.upgradeMeta[key];
             const lvl = snap.upgrades[key];
             const cost = getUpgradeCost(key, lvl);
             const canBuy = cost > 0 && snap.gold >= cost;
             const curBonus = getUpgradeBonus(key, lvl).primary;
             const nextBonus = getUpgradeBonus(key, lvl + 1).primary;
-            const deltaPct = Math.round((nextBonus - curBonus) * 1000) / 10;
-            const capRatio = Math.min(100, Math.round((curBonus / meta.primaryCap) * 1000) / 10);
-            const capLabel = formatUpgradePercent(meta.primaryCap);
+            const deltaPct = Math.round((nextBonus - curBonus) * 100000) / 1000;
             const deltaText =
-              deltaPct < 0.1
-                ? deltaPct.toFixed(2)
-                : Number.isInteger(deltaPct)
-                  ? String(deltaPct)
-                  : deltaPct.toFixed(1);
+              deltaPct < 0.01
+                ? deltaPct.toFixed(3)
+                : deltaPct < 0.1
+                  ? deltaPct.toFixed(2)
+                  : Number.isInteger(deltaPct)
+                    ? String(deltaPct)
+                    : deltaPct.toFixed(1);
             const Icon = UPGRADE_ICONS[key];
 
             return (
@@ -1250,22 +1249,13 @@ const UpgradesModal: React.FC<{
                   </button>
                 </div>
 
-                {/* Line 2: Full-width clear bonus line + cap progress bar */}
+                {/* Line 2: Clear unbounded bonus progression line */}
                 <div className="mt-2 sm:pl-14">
-                  <div className="flex items-center justify-between gap-2 text-sm font-extrabold tabular-nums">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-blue-700">{formatUpgradePercent(curBonus)}</span>
-                      <span className="text-slate-400">→</span>
-                      <span className="text-emerald-700">{formatUpgradePercent(nextBonus)}</span>
-                      <span className="text-xs font-bold text-emerald-600">(+{deltaText}%)</span>
-                    </div>
-                    <span className="text-xs font-semibold text-slate-500">/ {capLabel}</span>
-                  </div>
-                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-blue-600 transition-all duration-200"
-                      style={{ width: `${capRatio}%` }}
-                    />
+                  <div className="flex items-center gap-1.5 text-sm font-extrabold tabular-nums">
+                    <span className="text-blue-700">{formatUpgradePercent(curBonus)}</span>
+                    <span className="text-slate-400">→</span>
+                    <span className="text-emerald-700">{formatUpgradePercent(nextBonus)}</span>
+                    <span className="text-xs font-bold text-emerald-600">(+{deltaText}%)</span>
                   </div>
                 </div>
               </div>
