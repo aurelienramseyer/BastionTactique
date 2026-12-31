@@ -1285,6 +1285,77 @@ export class TowerWarEngine {
     return bridge;
   }
 
+  private getCrossingBridge(
+    from: { id?: string; x: number; y: number; kind?: 'tower' | 'node' },
+    to: { id?: string; x: number; y: number; kind?: 'tower' | 'node' }
+  ): { bridge: BuildableBridge; span: { x1: number; y1: number; x2: number; y2: number }; ix: number; iy: number } | null {
+    if (!this.currentLevel.requiresBridges) return null;
+    if (to.kind === 'node') return null;
+    const span = this.getWaterSpanForPair(from, to);
+    if (!span) return null;
+    const pairKey = from.id && to.id ? this.getBridgeKey(from.id, to.id) : null;
+
+    for (const br of this.buildableBridges.values()) {
+      if (pairKey && br.key === pairKey) continue;
+      // Ignore abandoned empty blueprints (no planks built and no active lane)
+      if (br.segmentsBuilt <= 0) {
+        const hasActiveLane = this.lanes.some(
+          (l) => l.toKind === 'tower' && this.getBridgeKey(l.fromId, l.toId) === br.key
+        );
+        if (!hasActiveLane) continue;
+      }
+      if (
+        this.segmentsIntersect(
+          span.x1,
+          span.y1,
+          span.x2,
+          span.y2,
+          br.x1,
+          br.y1,
+          br.x2,
+          br.y2
+        )
+      ) {
+        const ix = this.computeSegmentIntersectionPoint(
+          span.x1,
+          span.y1,
+          span.x2,
+          span.y2,
+          br.x1,
+          br.y1,
+          br.x2,
+          br.y2
+        );
+        return {
+          bridge: br,
+          span,
+          ix: ix ? ix.x : (span.x1 + span.x2) * 0.5,
+          iy: ix ? ix.y : (span.y1 + span.y2) * 0.5,
+        };
+      }
+    }
+    return null;
+  }
+
+  private computeSegmentIntersectionPoint(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    x3: number,
+    y3: number,
+    x4: number,
+    y4: number
+  ): { x: number; y: number } | null {
+    const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+    if (Math.abs(denom) < 1e-6) return null;
+    const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom;
+    return {
+      x: x1 + t * (x2 - x1),
+      y: y1 + t * (y2 - y1),
+    };
+  }
+
   private isLaneBlocked(
     from: { id?: string; x: number; y: number; kind?: 'tower' | 'node' },
     to: { id?: string; x: number; y: number; kind?: 'tower' | 'node' }
@@ -1292,6 +1363,8 @@ export class TowerWarEngine {
     if (this.getBlockingTower(from, to) !== null) return true;
     // Prevent direct resource-node supply lanes from walking across open water
     if (to.kind === 'node' && this.getWaterSpanForPair(from, to) !== null) return true;
+    // Prevent bridges from crossing each other
+    if (to.kind !== 'node' && this.getCrossingBridge(from, to) !== null) return true;
     return false;
   }
 
@@ -2650,6 +2723,12 @@ export class TowerWarEngine {
     const halfW = width / 2;
 
     for (const br of this.buildableBridges.values()) {
+      if (br.segmentsBuilt <= 0) {
+        const hasActiveLane = this.lanes.some(
+          (l) => l.toKind === 'tower' && this.getBridgeKey(l.fromId, l.toId) === br.key
+        );
+        if (!hasActiveLane) continue;
+      }
       const dx = br.x2 - br.x1;
       const dy = br.y2 - br.y1;
       const len = Math.hypot(dx, dy);
@@ -2909,10 +2988,11 @@ export class TowerWarEngine {
       const dist = Math.hypot(snapX - src.x, snapY - src.y);
       if (dist < 16) continue;
       const blocker = target ? this.getBlockingTower(src, target) : null;
+      const crossing = target && target.kind === 'tower' ? this.getCrossingBridge(src, target) : null;
       const isBlocked =
-        blocker !== null || (target ? this.isLaneBlocked(src, target) : false);
+        blocker !== null || crossing !== null || (target ? this.isLaneBlocked(src, target) : false);
       const previewSpan =
-        !isBlocked && target && target.kind === 'tower'
+        target && target.kind === 'tower' && (!isBlocked || crossing !== null)
           ? this.getWaterSpanForPair(src, target)
           : null;
       if (previewSpan) {
@@ -2921,8 +3001,8 @@ export class TowerWarEngine {
         g.save();
         g.translate(previewSpan.x1, previewSpan.y1);
         g.rotate(pAng);
-        g.strokeStyle = '#f59e0b';
-        g.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        g.strokeStyle = crossing ? '#dc2626' : '#f59e0b';
+        g.fillStyle = crossing ? 'rgba(220, 38, 38, 0.2)' : 'rgba(245, 158, 11, 0.22)';
         g.lineWidth = 2.5;
         g.setLineDash([6, 5]);
         this.roundRect(g, 0, -14, pLen, 28, 4);
@@ -2969,10 +3049,12 @@ export class TowerWarEngine {
       g.fill();
       g.restore();
 
-      // Crisp red X badge on the obstructing tower when blocked
-      if (blocker) {
+      // Crisp red X badge on the obstructing tower or crossing bridge point when blocked
+      const badgeX = blocker ? blocker.x : crossing ? crossing.ix : null;
+      const badgeY = blocker ? blocker.y : crossing ? crossing.iy : null;
+      if (badgeX !== null && badgeY !== null) {
         g.save();
-        g.translate(blocker.x, blocker.y);
+        g.translate(badgeX, badgeY);
         g.fillStyle = '#dc2626';
         g.strokeStyle = '#ffffff';
         g.lineWidth = 2.4;
