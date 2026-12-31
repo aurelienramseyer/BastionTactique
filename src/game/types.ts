@@ -331,6 +331,7 @@ export interface Unit {
   fireCooldown: number;
   turretAngle: number;
   muzzleFlash: number;
+  relayCount?: number;
 }
 
 export interface Projectile {
@@ -505,11 +506,10 @@ export function getTowerUpgradeCost(level: 1 | 2 | 3): number {
   return 0;
 }
 
-export function getTowerMaxTroops(type: TowerType, level: 1 | 2 | 3): number {
-  const base = type === 'factory' ? 28 : type === 'fortress' ? 26 : 25;
-  if (level === 1) return base;
-  if (level === 2) return Math.round(base * 1.75);
-  return Math.round(base * 2.75);
+export const MAX_TOWER_TROOPS = 50;
+
+export function getTowerMaxTroops(_type: TowerType, _level: 1 | 2 | 3): number {
+  return MAX_TOWER_TROOPS;
 }
 
 export function getTowerMaxLanes(level: 1 | 2 | 3): number {

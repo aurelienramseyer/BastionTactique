@@ -108,6 +108,7 @@ export class TowerWarEngine {
   private aiTimerB = 0;
   private dioramaPlayerTimer = 0;
   private unitDispatchCounter: Record<string, number> = {};
+  private relayLaneCursor: Record<string, number> = {};
 
   // Pointer & Interaction state
   private pointerDown = false;
@@ -342,6 +343,7 @@ export class TowerWarEngine {
     this.projectiles = [];
     this.sliceTrail = [];
     this.unitDispatchCounter = {};
+    this.relayLaneCursor = {};
     this.dragMode = 'none';
     this.dragSources = [];
     this.selectedTowerId = null;
@@ -1378,6 +1380,10 @@ export class TowerWarEngine {
     if (t.type === 'factory') base *= 1.42;
     if (t.type === 'fortress') base *= 0.85;
 
+    const outCount = this.lanes.filter((l) => l.fromId === t.id).length;
+    const laneCadenceMult = outCount >= 3 ? 2.0 : outCount === 2 ? 1.5 : 1.0;
+    base *= laneCadenceMult;
+
     if (t.faction === 'player') {
       base *= 1 + getUpgradeBonus('production', this.save.upgrades.production).primary;
     } else if (t.faction === 'enemyA') {
@@ -1861,17 +1867,91 @@ export class TowerWarEngine {
     return tier;
   }
 
+  private forwardFriendlyUnit(u: Unit, from: Tower): boolean {
+    const relayCount = u.relayCount ?? 0;
+    if (relayCount >= 12) return false;
+
+    const outgoing = this.lanes.filter((l) => {
+      if (l.fromId !== from.id || l.faction !== from.faction) return false;
+      if (l.toKind === 'node') {
+        const node = this.getNode(l.toId);
+        return Boolean(node && node.charges > 0);
+      }
+      return Boolean(this.getTower(l.toId));
+    });
+    if (outgoing.length === 0) return false;
+
+    // Prefer outgoing lanes that don't bounce immediately back to the sender
+    const nonBacktrack = outgoing.filter((l) => !(l.toKind === 'tower' && l.toId === u.fromId));
+    const candidates = nonBacktrack.length > 0 ? nonBacktrack : outgoing;
+    // Prevent infinite back-and-forth loops between two full towers
+    if (nonBacktrack.length === 0 && relayCount > 0) return false;
+
+    const cur = this.relayLaneCursor[from.id] ?? 0;
+    const lane = candidates[cur % candidates.length];
+    this.relayLaneCursor[from.id] = (cur + 1) % Math.max(1, candidates.length);
+
+    const to = this.getEndpoint(lane.toId, lane.toKind);
+    if (!to) return false;
+
+    const bridge = lane.toKind === 'tower' ? this.getOrCreateBridgeForPair(from.id, to.id) : null;
+    const isBuildingBridge = Boolean(bridge && !bridge.complete);
+    const len = this.approxLaneLength(from, to, lane.curveOffset);
+    const lateralSpread = bridge ? (u.tier >= 4 ? 1.5 : 3.2) : u.tier >= 4 ? 3 : u.tier === 3 ? 5 : 8.5;
+    const lateral = (Math.random() - 0.5) * lateralSpread;
+    const start = this.evalLanePoint(from, to, lane.curveOffset, 0.05);
+    const heading = Math.atan2(to.y - from.y, to.x - from.x);
+
+    this.units.push({
+      id: this.nextUnitId++,
+      faction: u.faction,
+      fromId: from.id,
+      toId: to.id,
+      laneId: lane.id,
+      toKind: lane.toKind,
+      carrying: null,
+      carryingPlank: isBuildingBridge,
+      buildingBridgeKey: isBuildingBridge && bridge ? bridge.key : null,
+      returning: false,
+      tier: u.tier,
+      cost: u.cost,
+      t: Math.min(0.2, (from.radius * 0.7) / Math.max(60, len)),
+      speed: this.getUnitSpeed(u.faction, u.tier),
+      length: len,
+      lateral,
+      bobPhase: u.bobPhase,
+      x: start.x,
+      y: start.y,
+      angle: heading,
+      curveOffset: lane.curveOffset,
+      hp: Math.max(1, u.hp),
+      maxHp: u.maxHp,
+      isHeavy: u.isHeavy,
+      flash: 0.4,
+      fireCooldown: u.fireCooldown,
+      turretAngle: heading,
+      muzzleFlash: 0,
+      relayCount: relayCount + 1,
+    });
+
+    lane.flash = Math.max(lane.flash, 0.55);
+    from.squash = Math.max(from.squash, 0.055);
+    return true;
+  }
+
   private resolveUnitArrival(u: Unit, target: Tower) {
     const pal = getFactionPalette(u.faction);
     const impact = UNIT_TIER_META[u.tier].towerImpact; // 1 for soldiers, 2 for vehicles
 
     if (target.faction === u.faction) {
+      const cap = getTowerMaxTroops(target.type, target.level);
+
       if (u.carrying) {
         const isGold = u.carrying === 'gold';
         const srcNode = this.getNode(u.fromId);
         const bonus = srcNode ? srcNode.bonus : isGold ? 8 : 4;
-        const softMax = getTowerMaxTroops(target.type, target.level) + 28;
-        target.troops = Math.min(softMax, target.troops + impact + bonus);
+        const wasAtCap = target.troops >= cap;
+        target.troops = Math.min(cap, target.troops + impact + bonus);
         target.squash = Math.max(target.squash, 0.14);
 
         const lootColor = isGold ? '#fbbf24' : '#cbd5e1';
@@ -1885,6 +1965,10 @@ export class TowerWarEngine {
           isGold ? 1.15 : 1.0
         );
 
+        if (wasAtCap) {
+          this.forwardFriendlyUnit(u, target);
+        }
+
         if (this.mode === 'PLAYING') {
           soundEngine.playLootDeposit(isGold);
           if (u.faction === 'player') {
@@ -1897,9 +1981,17 @@ export class TowerWarEngine {
         return;
       }
 
-      // Friendly reinforcement: +1 for soldiers, +2 for vehicles
-      const softMax = getTowerMaxTroops(target.type, target.level) + 18;
-      target.troops = Math.min(softMax, target.troops + impact);
+      // At max capacity (50), immediately forward incoming friendly units along an outgoing lane
+      if (target.troops >= cap) {
+        this.spawnBurst(u.x, u.y, pal.light, u.tier >= 3 ? 4 : 2, 'circle');
+        if (!this.forwardFriendlyUnit(u, target)) {
+          target.troops = cap;
+        }
+        return;
+      }
+
+      // Friendly reinforcement: +1 for soldiers, +2 for vehicles, strictly capped at 50
+      target.troops = Math.min(cap, target.troops + impact);
       target.squash = Math.max(target.squash, u.tier >= 4 ? 0.1 : 0.06);
       this.spawnBurst(u.x, u.y, pal.light, u.tier >= 3 ? 5 : 3, 'circle');
       return;
