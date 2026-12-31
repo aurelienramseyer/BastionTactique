@@ -43,11 +43,6 @@ export const HANDCRAFTED_LEVELS: LevelDef[] = [
     theme: THEMES.canal,
     parTime: 65,
     goldReward: 85,
-    water: [{ x: 500, y: 300, rx: 52, ry: 340, rot: 0.04 }],
-    bridges: [
-      { x1: 420, y1: 165, x2: 580, y2: 165, width: 32 },
-      { x1: 420, y1: 435, x2: 580, y2: 435, width: 32 },
-    ],
     towers: [
       { id: 'p1', x: 165, y: 215, faction: 'player', type: 'normal', level: 1, troops: 14 },
       { id: 'p2', x: 210, y: 420, faction: 'player', type: 'normal', level: 1, troops: 10 },
@@ -236,18 +231,11 @@ export const HANDCRAFTED_LEVELS: LevelDef[] = [
   },
   {
     id: 6,
-    name: 'Canal d’Émeraude',
-    subtitle: 'Contrôlez les deux îlots d’artillerie au-dessus du fleuve.',
+    name: 'Plaine d’Émeraude',
+    subtitle: 'Contrôlez les deux bastions d’artillerie au cœur du plateau.',
     theme: THEMES.canal,
     parTime: 96,
     goldReward: 185,
-    water: [
-      { x: 500, y: 135, rx: 46, ry: 180, rot: -0.06 },
-      { x: 500, y: 475, rx: 46, ry: 180, rot: 0.06 },
-    ],
-    bridges: [
-      { x1: 425, y1: 300, x2: 575, y2: 300, width: 42 },
-    ],
     towers: [
       { id: 'p1', x: 165, y: 300, faction: 'player', type: 'normal', level: 2, troops: 20 },
       { id: 'p2', x: 245, y: 145, faction: 'player', type: 'factory', level: 1, troops: 11 },
@@ -358,7 +346,6 @@ export const HANDCRAFTED_LEVELS: LevelDef[] = [
     theme: THEMES.alpine,
     parTime: 120,
     goldReward: 300,
-    water: [{ x: 500, y: 300, rx: 38, ry: 85, rot: 0 }],
     towers: [
       { id: 'p1', x: 135, y: 205, faction: 'player', type: 'normal', level: 2, troops: 22 },
       { id: 'p2', x: 135, y: 395, faction: 'player', type: 'factory', level: 1, troops: 16 },

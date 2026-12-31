@@ -344,6 +344,8 @@ const DRY_ARCHETYPES: Archetype[] = [
   'corridor',
 ];
 
+const LAND_ONLY_ARCHETYPES: Archetype[] = ['crossroads', 'triad', 'corridor'];
+
 const RIVER_ARCHETYPES: Archetype[] = [
   'river_split',
   'river_island_neutral',
@@ -357,6 +359,7 @@ export function generateLevel(id: number): LevelDef {
   const rng = createRng(id * 2654435761 + 97531);
   const theme = THEME_LIST[(id - 1) % THEME_LIST.length];
 
+  // Levels 1..10: strictly no rivers or water zones.
   // Levels 11..20 inclusive: 100% river/moat levels with buildable bridges.
   // Levels 21+: ~48% deterministic mix of river/moat levels and classic dry levels.
   const useRiver =
@@ -370,7 +373,9 @@ export function generateLevel(id: number): LevelDef {
     ? id >= 11 && id <= 20
       ? RIVER_ARCHETYPES[(id - 11) % RIVER_ARCHETYPES.length]
       : pick(rng, RIVER_ARCHETYPES)
-    : DRY_ARCHETYPES[(id - 9 + Math.floor(rng() * 2)) % DRY_ARCHETYPES.length];
+    : id <= 10
+      ? LAND_ONLY_ARCHETYPES[(id - 9 + Math.floor(rng() * 2)) % LAND_ONLY_ARCHETYPES.length]
+      : DRY_ARCHETYPES[(id - 9 + Math.floor(rng() * 2)) % DRY_ARCHETYPES.length];
 
   // Rhythmic flat-ish difficulty curve: gentle oscillation every 5 levels for variety
   const cycleWave = ((id % 5) - 2) * 0.02; // -0.04 .. +0.04
@@ -734,6 +739,12 @@ export function generateLevel(id: number): LevelDef {
     pushMine(500, 235);
     pushMine(500, 365);
     pushMinefield(500, 300, 4, 48, 30);
+  }
+
+  if (id <= 10) {
+    water = undefined;
+    bridges = undefined;
+    requiresBridges = undefined;
   }
 
   const goldReward = round(170 + (isBossMilestone ? 85 : (id % 5) * 14));
