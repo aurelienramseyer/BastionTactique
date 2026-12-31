@@ -3,6 +3,7 @@ import { Language, TRANSLATIONS } from './i18n';
 import { LEVELS, TITLE_DIORAMA_LEVEL } from './levels';
 import { getDefaultSave } from './storage';
 import {
+  BuildableBridge,
   Faction,
   FloatingPop,
   GameMode,
@@ -94,6 +95,7 @@ export class TowerWarEngine {
   private towers: Tower[] = [];
   private nodes: ResourceNode[] = [];
   private mines: Mine[] = [];
+  private buildableBridges = new Map<string, BuildableBridge>();
   private lanes: Lane[] = [];
   private units: Unit[] = [];
   private projectiles: Projectile[] = [];
@@ -335,6 +337,7 @@ export class TowerWarEngine {
     this.lastRewardGold = 0;
     this.lastStars = 0;
     this.lanes = [];
+    this.buildableBridges.clear();
     this.units = [];
     this.projectiles = [];
     this.sliceTrail = [];
@@ -498,26 +501,58 @@ export class TowerWarEngine {
       }
     }
 
-    // Water canals / ponds
+    // Water canals / ponds / island moats
     if (this.currentLevel.water) {
+      // Pass 1: draw outer shore borders
       for (const w of this.currentLevel.water) {
         g.save();
         g.translate(w.x, w.y);
         g.rotate(w.rot);
-        // Shore border
         g.fillStyle = theme.waterEdge;
         g.beginPath();
         g.ellipse(0, 0, w.rx + 6, w.ry + 6, 0, 0, Math.PI * 2);
         g.fill();
-        // Water body
+        g.restore();
+      }
+      // Pass 2: draw merged water bodies
+      for (const w of this.currentLevel.water) {
+        g.save();
+        g.translate(w.x, w.y);
+        g.rotate(w.rot);
         g.fillStyle = theme.water;
         g.beginPath();
         g.ellipse(0, 0, w.rx, w.ry, 0, 0, Math.PI * 2);
         g.fill();
-        // Inner soft shallow highlight
-        g.fillStyle = 'rgba(255,255,255,0.22)';
+        // Inner soft shallow highlight (skip ring highlight on moats so island cutout looks crisp)
+        if (!w.innerRx || !w.innerRy) {
+          g.fillStyle = 'rgba(255,255,255,0.22)';
+          g.beginPath();
+          g.ellipse(-w.rx * 0.14, -w.ry * 0.08, w.rx * 0.56, w.ry * 0.72, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+      // Pass 3: stamp dry-land islands inside moat water zones
+      for (const w of this.currentLevel.water) {
+        if (!w.innerRx || !w.innerRy) continue;
+        g.save();
+        g.translate(w.x, w.y);
+        g.rotate(w.rot);
+        // Inner sandy bank ring
+        g.fillStyle = theme.waterEdge;
         g.beginPath();
-        g.ellipse(-w.rx * 0.14, -w.ry * 0.08, w.rx * 0.56, w.ry * 0.72, 0, 0, Math.PI * 2);
+        g.ellipse(0, 0, w.innerRx + 5, w.innerRy + 5, 0, 0, Math.PI * 2);
+        g.fill();
+        // Dry island plateau
+        g.fillStyle = theme.bgBase;
+        g.beginPath();
+        g.ellipse(0, 0, w.innerRx, w.innerRy, 0, 0, Math.PI * 2);
+        g.fill();
+        // Subtle inner grass/accent sheen
+        g.fillStyle = theme.bgAccent;
+        g.globalAlpha = 0.55;
+        g.beginPath();
+        g.ellipse(-3, -3, w.innerRx * 0.78, w.innerRy * 0.78, 0, 0, Math.PI * 2);
         g.fill();
         g.restore();
       }
@@ -1062,11 +1097,117 @@ export class TowerWarEngine {
     return best;
   }
 
+  private isPointInWater(x: number, y: number): boolean {
+    const zones = this.currentLevel.water;
+    if (!zones || zones.length === 0) return false;
+    // First check if point stands on any dry-land island cutout (moat interior)
+    for (const w of zones) {
+      if (!w.innerRx || !w.innerRy) continue;
+      const dx = x - w.x;
+      const dy = y - w.y;
+      const cos = Math.cos(-w.rot);
+      const sin = Math.sin(-w.rot);
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      if ((lx * lx) / (w.innerRx * w.innerRx) + (ly * ly) / (w.innerRy * w.innerRy) < 1) {
+        return false;
+      }
+    }
+    for (const w of zones) {
+      const dx = x - w.x;
+      const dy = y - w.y;
+      const cos = Math.cos(-w.rot);
+      const sin = Math.sin(-w.rot);
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      if ((lx * lx) / (w.rx * w.rx) + (ly * ly) / (w.ry * w.ry) <= 1) {
+        if (w.innerRx && w.innerRy) {
+          if ((lx * lx) / (w.innerRx * w.innerRx) + (ly * ly) / (w.innerRy * w.innerRy) < 1) {
+            continue;
+          }
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private getBridgeKey(id1: string, id2: string): string {
+    return id1 < id2 ? `${id1}|${id2}` : `${id2}|${id1}`;
+  }
+
+  private getWaterSpanForPair(
+    a: { x: number; y: number },
+    b: { x: number; y: number }
+  ): { tStart: number; tEnd: number; x1: number; y1: number; x2: number; y2: number; totalSegments: number } | null {
+    if (!this.currentLevel.requiresBridges || !this.currentLevel.water?.length) return null;
+    const samples = 64;
+    let firstT = -1;
+    let lastT = -1;
+    for (let i = 1; i < samples; i++) {
+      const t = i / samples;
+      const px = a.x + (b.x - a.x) * t;
+      const py = a.y + (b.y - a.y) * t;
+      if (this.isPointInWater(px, py)) {
+        if (firstT < 0) firstT = t;
+        lastT = t;
+      }
+    }
+    if (firstT < 0 || lastT <= firstT) return null;
+    // Slight bank overlap so wooden bridge ends rest cleanly on dry shores
+    const padT = Math.min(0.03, 8 / Math.max(80, Math.hypot(b.x - a.x, b.y - a.y)));
+    const tStart = Math.max(0.05, firstT - padT);
+    const tEnd = Math.min(0.95, lastT + padT);
+    const x1 = a.x + (b.x - a.x) * tStart;
+    const y1 = a.y + (b.y - a.y) * tStart;
+    const x2 = a.x + (b.x - a.x) * tEnd;
+    const y2 = a.y + (b.y - a.y) * tEnd;
+    const spanLen = Math.hypot(x2 - x1, y2 - y1);
+    const totalSegments = Math.max(3, Math.min(7, Math.round(spanLen / 22)));
+    return { tStart, tEnd, x1, y1, x2, y2, totalSegments };
+  }
+
+  private getOrCreateBridgeForPair(fromId: string, toId: string): BuildableBridge | null {
+    if (!this.currentLevel.requiresBridges) return null;
+    const key = this.getBridgeKey(fromId, toId);
+    const existing = this.buildableBridges.get(key);
+    if (existing) return existing;
+    const idA = fromId < toId ? fromId : toId;
+    const idB = fromId < toId ? toId : fromId;
+    const towerA = this.getTower(idA);
+    const towerB = this.getTower(idB);
+    if (!towerA || !towerB) return null;
+    const span = this.getWaterSpanForPair(towerA, towerB);
+    if (!span) return null;
+    const bridge: BuildableBridge = {
+      key,
+      idA,
+      idB,
+      tStart: span.tStart,
+      tEnd: span.tEnd,
+      x1: span.x1,
+      y1: span.y1,
+      x2: span.x2,
+      y2: span.y2,
+      fromA: 0,
+      fromB: 0,
+      segmentsBuilt: 0,
+      totalSegments: span.totalSegments,
+      complete: false,
+      builtFlash: 0,
+    };
+    this.buildableBridges.set(key, bridge);
+    return bridge;
+  }
+
   private isLaneBlocked(
-    from: { id?: string; x: number; y: number },
-    to: { id?: string; x: number; y: number }
+    from: { id?: string; x: number; y: number; kind?: 'tower' | 'node' },
+    to: { id?: string; x: number; y: number; kind?: 'tower' | 'node' }
   ): boolean {
-    return this.getBlockingTower(from, to) !== null;
+    if (this.getBlockingTower(from, to) !== null) return true;
+    // Prevent direct resource-node supply lanes from walking across open water
+    if (to.kind === 'node' && this.getWaterSpanForPair(from, to) !== null) return true;
+    return false;
   }
 
   private createLane(
@@ -1084,6 +1225,9 @@ export class TowerWarEngine {
       if (!node || node.charges <= 0) return false;
     }
     if (this.isLaneBlocked(from, to)) return false;
+
+    // Register a buildable bridge immediately if this tower-to-tower lane crosses water
+    const bridge = toKind === 'tower' ? this.getOrCreateBridgeForPair(fromId, toId) : null;
 
     // Duplicate lane? Just bump its flash
     const existing = this.lanes.find((l) => l.fromId === fromId && l.toId === toId && l.toKind === toKind);
@@ -1105,12 +1249,12 @@ export class TowerWarEngine {
       if (idx !== -1) this.lanes.splice(idx, 1);
     }
 
-    // Keep exact shared centerline when an opposite lane exists so units clash head-on!
+    // Keep exact shared centerline when crossing a bridge or facing an opposite lane
     const opposite =
       toKind === 'tower'
         ? this.lanes.find((l) => l.toKind === 'tower' && l.fromId === toId && l.toId === fromId)
         : undefined;
-    const curveOffset = opposite ? -opposite.curveOffset : 0;
+    const curveOffset = bridge ? 0 : opposite ? -opposite.curveOffset : 0;
 
     const lane: Lane = {
       id: `l_${this.laneSerial++}`,
@@ -1334,6 +1478,11 @@ export class TowerWarEngine {
       n.hitFlash = Math.max(0, n.hitFlash - dt * 4.5);
     }
 
+    // 1c. Decay buildable bridge construction flashes
+    for (const br of this.buildableBridges.values()) {
+      br.builtFlash = Math.max(0, br.builtFlash - dt * 3.5);
+    }
+
     // 2. Update lanes & dispatch newly constructed units (never draining garrison!)
     for (let i = this.lanes.length - 1; i >= 0; i--) {
       const lane = this.lanes[i];
@@ -1381,6 +1530,61 @@ export class TowerWarEngine {
       const perpY = Math.cos(u.angle);
       u.x = pos.x + perpX * u.lateral;
       u.y = pos.y + perpY * u.lateral;
+
+      // Outbound bridge builders place 1 section at the water frontier and turn back to their tower
+      if (u.buildingBridgeKey && !u.returning) {
+        const bridge = this.buildableBridges.get(u.buildingBridgeKey);
+        if (!bridge || bridge.complete) {
+          // Bridge finished while en route — march straight across!
+          u.buildingBridgeKey = null;
+          u.carryingPlank = false;
+        } else {
+          const spanLenT = bridge.tEnd - bridge.tStart;
+          const isFromA = u.fromId === bridge.idA;
+          const tFrontier = isFromA
+            ? bridge.tStart + (bridge.fromA / bridge.totalSegments) * spanLenT
+            : 1 - bridge.tEnd + (bridge.fromB / bridge.totalSegments) * spanLenT;
+
+          if (u.t >= tFrontier) {
+            if (isFromA) {
+              bridge.fromA += 1;
+            } else {
+              bridge.fromB += 1;
+            }
+            bridge.segmentsBuilt = bridge.fromA + bridge.fromB;
+            bridge.builtFlash = 1.0;
+
+            // Timber chips & water ripple feedback (no text counter!)
+            this.spawnBurst(u.x, u.y, '#d6b98c', 7, 'square');
+            this.spawnRing(u.x, u.y, 18, '#e0f2fe');
+
+            if (bridge.segmentsBuilt >= bridge.totalSegments) {
+              bridge.complete = true;
+              const mx = (bridge.x1 + bridge.x2) / 2;
+              const my = (bridge.y1 + bridge.y2) / 2;
+              this.spawnBurst(mx, my, '#f5d08a', 14, 'square');
+              this.spawnRing(mx, my, 34, '#fde68a');
+              if (this.mode === 'PLAYING') {
+                soundEngine.playBridgeComplete();
+              }
+            } else if (this.mode === 'PLAYING') {
+              soundEngine.playBridgePlank();
+            }
+
+            // Turn around from the exact spot and return home
+            const homeId = u.fromId;
+            u.fromId = u.toId;
+            u.toId = homeId;
+            u.toKind = 'tower';
+            u.returning = true;
+            u.carryingPlank = false;
+            u.buildingBridgeKey = null;
+            u.t = Math.max(0.02, 1 - u.t);
+            u.curveOffset = -u.curveOffset;
+            continue;
+          }
+        }
+      }
 
       // Tier 5 Char fort turret tracks and fires on nearby enemies while rolling
       if (u.tier === 5) {
@@ -1526,8 +1730,10 @@ export class TowerWarEngine {
     from.pendingTier = this.getScheduledUnitTier(from, nextCount + 1);
     from.squash = Math.max(from.squash, tier >= 4 ? 0.16 : tier === 3 ? 0.12 : 0.075);
 
+    const bridge = lane.toKind === 'tower' ? this.getOrCreateBridgeForPair(from.id, to.id) : null;
+    const isBuildingBridge = Boolean(bridge && !bridge.complete);
     const len = this.approxLaneLength(from, to, lane.curveOffset);
-    const lateralSpread = tier >= 4 ? 3 : tier === 3 ? 5 : 8.5;
+    const lateralSpread = bridge ? (tier >= 4 ? 1.5 : 3.2) : tier >= 4 ? 3 : tier === 3 ? 5 : 8.5;
     const lateral = (Math.random() - 0.5) * lateralSpread;
     const start = this.evalLanePoint(from, to, lane.curveOffset, 0.05);
 
@@ -1539,6 +1745,8 @@ export class TowerWarEngine {
       laneId: lane.id,
       toKind: lane.toKind,
       carrying: null,
+      carryingPlank: isBuildingBridge,
+      buildingBridgeKey: isBuildingBridge && bridge ? bridge.key : null,
       returning: false,
       tier,
       cost,
@@ -1881,6 +2089,21 @@ export class TowerWarEngine {
         }
       }
 
+      const crossingSpan = this.getWaterSpanForPair(candidate, target);
+      if (crossingSpan) {
+        const br = this.buildableBridges.get(this.getBridgeKey(candidate.id, target.id));
+        if (br && br.complete) {
+          score += 24;
+        } else if (br && !br.complete) {
+          // Keep finishing an active bridge!
+          score += 36;
+        } else if (candidate.troops >= 8) {
+          score += 6;
+        } else {
+          score -= 28;
+        }
+      }
+
       if (score > bestScore) {
         bestScore = score;
         bestTargetId = target.id;
@@ -1891,7 +2114,7 @@ export class TowerWarEngine {
     // Evaluate active, unblocked Gold & Silver resource caches so AI races for loot
     for (const node of this.nodes) {
       if (node.charges <= 0) continue;
-      if (this.isLaneBlocked(candidate, node)) continue;
+      if (this.isLaneBlocked(candidate, { ...node, kind: 'node' })) continue;
       const alreadyLinked = this.lanes.some(
         (l) => l.toKind === 'node' && l.fromId === candidate.id && l.toId === node.id
       );
@@ -2125,6 +2348,9 @@ export class TowerWarEngine {
     // 4. Supply lanes (animated dashed chevrons + glow)
     this.renderLanes(g);
 
+    // 4b. Buildable river & moat bridges (pure visual planks, no counters)
+    this.renderBuildableBridges(g);
+
     // 5. Interactive drag-connect arrow preview
     this.renderDragPreview(g);
 
@@ -2183,6 +2409,25 @@ export class TowerWarEngine {
     g.lineWidth = 2;
     g.lineCap = 'round';
     for (const w of this.currentLevel.water) {
+      if (w.innerRx && w.innerRy) {
+        // Gentle concentric ring ripple around island moats
+        const rMidX = (w.rx + w.innerRx) * 0.5;
+        const rMidY = (w.ry + w.innerRy) * 0.5;
+        for (let i = 0; i < 4; i++) {
+          const ang = this.totalTime * 0.35 + i * (Math.PI / 2);
+          const rx = Math.cos(ang) * rMidX;
+          const ry = Math.sin(ang) * rMidY;
+          g.save();
+          g.translate(w.x + rx, w.y + ry);
+          g.rotate(ang + Math.PI / 2);
+          g.beginPath();
+          g.moveTo(-8, 0);
+          g.lineTo(8, 0);
+          g.stroke();
+          g.restore();
+        }
+        continue;
+      }
       for (let i = 0; i < 4; i++) {
         const phase = this.totalTime * 0.9 + i * 1.7;
         const ry = ((i - 1.5) * w.ry * 0.42) + Math.sin(phase) * 8;
@@ -2198,6 +2443,108 @@ export class TowerWarEngine {
       }
     }
     g.restore();
+  }
+
+  private renderBuildableBridges(g: CanvasRenderingContext2D) {
+    if (this.buildableBridges.size === 0) return;
+    const width = 30;
+    const halfW = width / 2;
+
+    for (const br of this.buildableBridges.values()) {
+      const dx = br.x2 - br.x1;
+      const dy = br.y2 - br.y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 6) continue;
+      const angle = Math.atan2(dy, dx);
+      const segLen = len / br.totalSegments;
+
+      g.save();
+      g.translate(br.x1, br.y1);
+      g.rotate(angle);
+
+      if (br.complete) {
+        // Completed sturdy two-way bridge (usable by any faction in both directions)
+        g.fillStyle = 'rgba(15, 23, 42, 0.2)';
+        this.roundRect(g, 0, -halfW + 5, len, width, 5);
+        g.fill();
+
+        g.fillStyle = br.builtFlash > 0 ? '#f5e8c8' : '#e6d7b8';
+        this.roundRect(g, 0, -halfW, len, width, 5);
+        g.fill();
+
+        // Stone/timber side parapets
+        g.fillStyle = '#9c7d52';
+        g.fillRect(2, -halfW, len - 4, 4.5);
+        g.fillRect(2, halfW - 4.5, len - 4, 4.5);
+
+        // Clean plank seams
+        g.strokeStyle = 'rgba(92, 68, 42, 0.28)';
+        g.lineWidth = 1.3;
+        for (let i = 1; i < br.totalSegments; i++) {
+          const sx = i * segLen;
+          g.beginPath();
+          g.moveTo(sx, -halfW + 4.5);
+          g.lineTo(sx, halfW - 4.5);
+          g.stroke();
+        }
+        g.restore();
+        continue;
+      }
+
+      // Unfinished bridge: crisp dashed blueprint outline over the water (ZERO text counter!)
+      g.fillStyle = 'rgba(15, 23, 42, 0.14)';
+      this.roundRect(g, 0, -halfW, len, width, 5);
+      g.fill();
+
+      g.strokeStyle = 'rgba(255, 251, 235, 0.72)';
+      g.lineWidth = 2;
+      g.setLineDash([7, 6]);
+      this.roundRect(g, 1, -halfW + 1, len - 2, width - 2, 5);
+      g.stroke();
+      g.setLineDash([]);
+
+      // Subtle segment slot guides so remaining work is readable visually
+      g.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      g.lineWidth = 1.1;
+      for (let i = 1; i < br.totalSegments; i++) {
+        const sx = i * segLen;
+        g.beginPath();
+        g.moveTo(sx, -halfW + 4);
+        g.lineTo(sx, halfW - 4);
+        g.stroke();
+      }
+
+      const drawPlankBlock = (startSeg: number, count: number) => {
+        for (let i = 0; i < count; i++) {
+          const sx = (startSeg + i) * segLen;
+          const pw = Math.max(4, segLen - 2);
+          // Drop shadow on water
+          g.fillStyle = 'rgba(15, 23, 42, 0.24)';
+          this.roundRect(g, sx + 1, -halfW + 4, pw, width - 2, 3);
+          g.fill();
+          // Warm timber deck plank
+          g.fillStyle = br.builtFlash > 0.25 && i === count - 1 ? '#fef08a' : '#d9be91';
+          this.roundRect(g, sx + 1, -halfW + 1, pw, width - 2, 3);
+          g.fill();
+          // Side rail beams
+          g.fillStyle = '#8b6a41';
+          g.fillRect(sx + 1, -halfW + 1, pw, 4);
+          g.fillRect(sx + 1, halfW - 5, pw, 4);
+          // Wood grain line
+          g.strokeStyle = 'rgba(100, 72, 42, 0.32)';
+          g.lineWidth = 1;
+          g.beginPath();
+          g.moveTo(sx + pw * 0.5, -halfW + 5);
+          g.lineTo(sx + pw * 0.5, halfW - 5);
+          g.stroke();
+        }
+      };
+
+      if (br.fromA > 0) drawPlankBlock(0, br.fromA);
+      if (br.fromB > 0) drawPlankBlock(br.totalSegments - br.fromB, br.fromB);
+
+      g.restore();
+    }
   }
 
   private renderMineCraters(g: CanvasRenderingContext2D) {
@@ -2363,7 +2710,27 @@ export class TowerWarEngine {
       const dist = Math.hypot(snapX - src.x, snapY - src.y);
       if (dist < 16) continue;
       const blocker = target ? this.getBlockingTower(src, target) : null;
-      const isBlocked = blocker !== null;
+      const isBlocked =
+        blocker !== null || (target ? this.isLaneBlocked(src, target) : false);
+      const previewSpan =
+        !isBlocked && target && target.kind === 'tower'
+          ? this.getWaterSpanForPair(src, target)
+          : null;
+      if (previewSpan) {
+        const pLen = Math.hypot(previewSpan.x2 - previewSpan.x1, previewSpan.y2 - previewSpan.y1);
+        const pAng = Math.atan2(previewSpan.y2 - previewSpan.y1, previewSpan.x2 - previewSpan.x1);
+        g.save();
+        g.translate(previewSpan.x1, previewSpan.y1);
+        g.rotate(pAng);
+        g.strokeStyle = '#f59e0b';
+        g.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        g.lineWidth = 2.5;
+        g.setLineDash([6, 5]);
+        this.roundRect(g, 0, -14, pLen, 28, 4);
+        g.fill();
+        g.stroke();
+        g.restore();
+      }
       const ang = Math.atan2(snapY - src.y, snapX - src.x);
       const endX = target ? snapX - Math.cos(ang) * (target.radius + 8) : snapX;
       const endY = target ? snapY - Math.sin(ang) * (target.radius + 8) : snapY;
@@ -2723,6 +3090,23 @@ export class TowerWarEngine {
         g.lineTo(-2.4, 0.5);
         g.closePath();
         g.fill();
+        g.restore();
+      }
+
+      // Carried wooden plank hovering above outbound bridge builders
+      if (u.carryingPlank && !u.carrying) {
+        const cy = -size * 0.92 - bob - (u.maxHp > 1 && u.hp < u.maxHp ? 14 : 7);
+        g.save();
+        g.translate(0, cy);
+        g.rotate(-0.18);
+        g.fillStyle = '#c8a36d';
+        g.strokeStyle = '#5c4023';
+        g.lineWidth = 1.25;
+        this.roundRect(g, -7.5, -2.6, 15, 5.2, 1.5);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#e7cf9e';
+        g.fillRect(-5.5, -1.2, 11, 1.6);
         g.restore();
       }
 

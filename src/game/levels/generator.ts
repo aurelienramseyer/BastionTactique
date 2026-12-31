@@ -17,7 +17,12 @@ type Archetype =
   | 'triad'
   | 'siege'
   | 'archipelago'
-  | 'corridor';
+  | 'corridor'
+  | 'river_split'
+  | 'river_island_neutral'
+  | 'river_player_moat'
+  | 'river_enemy_moat'
+  | 'river_dual_moat';
 
 // Fast deterministic PRNG (Mulberry32) so every level ID is identical on every device
 function createRng(seed: number): () => number {
@@ -40,6 +45,30 @@ function randRange(rng: () => number, min: number, max: number): number {
 
 function round(v: number): number {
   return Math.round(v);
+}
+
+function isPointInWaterZones(x: number, y: number, zones: WaterZone[], pad = 0): boolean {
+  for (const w of zones) {
+    const dx = x - w.x;
+    const dy = y - w.y;
+    const cos = Math.cos(-w.rot);
+    const sin = Math.sin(-w.rot);
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    const rx = w.rx + pad;
+    const ry = w.ry + pad;
+    if ((lx * lx) / (rx * rx) + (ly * ly) / (ry * ry) <= 1) {
+      if (w.innerRx && w.innerRy) {
+        const irx = Math.max(8, w.innerRx - pad);
+        const iry = Math.max(8, w.innerRy - pad);
+        if ((lx * lx) / (irx * irx) + (ly * ly) / (iry * iry) < 1) {
+          continue;
+        }
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 const FR_PREFIX = [
@@ -163,6 +192,31 @@ const ARCHETYPE_SUBTITLES: Record<Archetype, Record<'fr' | 'de' | 'en', string>>
     de: 'Schnelles symmetrisches Duell um Gold- und Silbervorräte.',
     en: 'Fast mirrored clash around gold and silver supply caches.',
   },
+  river_split: {
+    fr: 'Bâtissez vos ponts sur la rivière pour lancer l’assaut sur la rive opposée.',
+    de: 'Baue Brücken über den Fluss, um das andere Ufer anzugreifen.',
+    en: 'Build bridges across the river to assault the far bank.',
+  },
+  river_island_neutral: {
+    fr: 'Reliez l’îlot central par un pont pour conquérir la tour fortifiée.',
+    de: 'Verbinde die Mittelinsel per Brücke und erobere den Spezialturm.',
+    en: 'Bridge to the central island to capture its special tower.',
+  },
+  river_player_moat: {
+    fr: 'Votre tour spéciale est isolée par les eaux : reliez-la par un pont.',
+    de: 'Dein Spezialturm liegt auf einer Insel – verbinde ihn per Brücke.',
+    en: 'Your special tower sits on a moated island—bridge it to connect.',
+  },
+  river_enemy_moat: {
+    fr: 'Le bastion adverse est encerclé d’eau : franchissez la rivière et les douves.',
+    de: 'Die feindliche Festung liegt im Wasser – baue Brücken für den Sturm.',
+    en: 'The rival stronghold is moated—bridge the river and moat to siege it.',
+  },
+  river_dual_moat: {
+    fr: 'Chaque camp possède un îlot fortifié relié uniquement par pont.',
+    de: 'Beide Lager halten eine befestigte Insel, nur über Brücken erreichbar.',
+    en: 'Each side guards a moated island tower reachable only by bridge.',
+  },
 };
 
 function canPlace(
@@ -180,13 +234,14 @@ function canPlace(
 function buildSafeDecor(
   rng: () => number,
   towers: TowerDef[],
-  nodes: ResourceNodeDef[]
+  nodes: ResourceNodeDef[],
+  water: WaterZone[]
 ): DecorProp[] {
   const obstacles = [...towers, ...nodes];
   const decor: DecorProp[] = [];
   const kinds: DecorProp['kind'][] = ['tree', 'tree', 'rock', 'bush', 'monolith'];
 
-  for (let i = 0; i < 18 && decor.length < 6; i++) {
+  for (let i = 0; i < 24 && decor.length < 6; i++) {
     const edge = i % 4;
     const x =
       edge === 0
@@ -202,6 +257,7 @@ function buildSafeDecor(
           : randRange(rng, 100, 500);
     if (!canPlace(x, y, obstacles, 78)) continue;
     if (!canPlace(x, y, decor, 64)) continue;
+    if (water.length > 0 && isPointInWaterZones(x, y, water, 18)) continue;
     decor.push({
       kind: pick(rng, kinds),
       x: round(x),
@@ -220,7 +276,7 @@ function maybeMirrorType(rng: () => number): TowerType {
   return 'normal';
 }
 
-const ARCHETYPES: Archetype[] = [
+const DRY_ARCHETYPES: Archetype[] = [
   'twin_bridge',
   'crossroads',
   'triad',
@@ -229,11 +285,33 @@ const ARCHETYPES: Archetype[] = [
   'corridor',
 ];
 
+const RIVER_ARCHETYPES: Archetype[] = [
+  'river_split',
+  'river_island_neutral',
+  'river_player_moat',
+  'river_enemy_moat',
+  'river_dual_moat',
+];
+
 export function generateLevel(id: number): LevelDef {
   // Deterministic seed tied strictly to level ID
   const rng = createRng(id * 2654435761 + 97531);
-  const archetype = ARCHETYPES[(id - 9 + Math.floor(rng() * 2)) % ARCHETYPES.length];
   const theme = THEME_LIST[(id - 1) % THEME_LIST.length];
+
+  // Levels 11..20 inclusive: 100% river/moat levels with buildable bridges.
+  // Levels 21+: ~48% deterministic mix of river/moat levels and classic dry levels.
+  const useRiver =
+    id >= 11 && id <= 20
+      ? true
+      : id > 20
+        ? ((id * 17 + Math.floor(rng() * 100)) % 100) < 48
+        : false;
+
+  const archetype = useRiver
+    ? id >= 11 && id <= 20
+      ? RIVER_ARCHETYPES[(id - 11) % RIVER_ARCHETYPES.length]
+      : pick(rng, RIVER_ARCHETYPES)
+    : DRY_ARCHETYPES[(id - 9 + Math.floor(rng() * 2)) % DRY_ARCHETYPES.length];
 
   // Rhythmic flat-ish difficulty curve: gentle oscillation every 5 levels for variety
   const cycleWave = ((id % 5) - 2) * 0.02; // -0.04 .. +0.04
@@ -241,7 +319,7 @@ export function generateLevel(id: number): LevelDef {
   const thinkBase = isBossMilestone ? 1.55 : 1.72 - cycleWave * 1.6;
   const prodMult = Math.round((isBossMilestone ? 1.08 : 1.02 + cycleWave) * 100) / 100;
 
-  const pIdx = Math.floor(rng() * FR_PREFIX.length);
+  const pIdx = useRiver ? (rng() > 0.5 ? 4 : 8) : Math.floor(rng() * FR_PREFIX.length);
   const sIdx = (id * 3 + Math.floor(rng() * FR_SUFFIX.length)) % FR_SUFFIX.length;
   const localizedNames = {
     fr: `${FR_PREFIX[pIdx]} ${FR_SUFFIX[sIdx]}`,
@@ -256,6 +334,7 @@ export function generateLevel(id: number): LevelDef {
   const minefields: MinefieldDef[] = [];
   let water: WaterZone[] | undefined;
   let bridges: BridgeProp[] | undefined;
+  let requiresBridges: boolean | undefined;
 
   const pushTower = (t: TowerDef) => {
     if (canPlace(t.x, t.y, towers, 108)) {
@@ -266,6 +345,7 @@ export function generateLevel(id: number): LevelDef {
   const pushNode = (x: number, y: number, kind: 'gold' | 'silver') => {
     if (!canPlace(x, y, towers, 70)) return;
     if (!canPlace(x, y, nodes, 68)) return;
+    if (water && isPointInWaterZones(x, y, water, 18)) return;
     nodes.push({
       id: `r${nodes.length + 1}`,
       x: round(x),
@@ -280,6 +360,7 @@ export function generateLevel(id: number): LevelDef {
     if (!canPlace(x, y, towers, 62)) return;
     if (!canPlace(x, y, nodes, 46)) return;
     if (!canPlace(x, y, mines, 44)) return;
+    if (water && isPointInWaterZones(x, y, water, 10)) return;
     mines.push({
       id: `m${mines.length + 1}`,
       x: round(x),
@@ -290,6 +371,7 @@ export function generateLevel(id: number): LevelDef {
 
   const pushMinefield = (cx: number, cy: number, count: number, spreadX: number, spreadY: number) => {
     if (!canPlace(cx, cy, towers, 68)) return;
+    if (water && isPointInWaterZones(cx, cy, water, 16)) return;
     minefields.push({
       id: `mf${minefields.length + 1}`,
       cx: round(cx),
@@ -304,9 +386,122 @@ export function generateLevel(id: number): LevelDef {
   const jitterY = () => randRange(rng, -24, 24);
   const jitterX = () => randRange(rng, -18, 18);
 
-  const hasEnemyB = archetype === 'triad' || (isBossMilestone && id >= 20) || (id % 4 === 0 && archetype !== 'twin_bridge');
+  const hasEnemyB =
+    archetype === 'triad' ||
+    (isBossMilestone && id >= 20) ||
+    (id % 4 === 0 && !useRiver && archetype !== 'twin_bridge');
 
-  if (archetype === 'twin_bridge') {
+  if (archetype === 'river_split') {
+    requiresBridges = true;
+    const tilt = randRange(rng, -0.08, 0.08);
+    water = [{ x: 500, y: 300, rx: 48, ry: 375, rot: tilt }];
+    pushTower({ id: 'p1', x: 155, y: 195, faction: 'player', type: rng() > 0.5 ? 'factory' : 'normal', level: 2, troops: 19 });
+    pushTower({ id: 'p2', x: 165, y: 405, faction: 'player', type: 'normal', level: 1, troops: 15 });
+    pushTower({ id: 'n1', x: 350, y: 175 + jitterY() * 0.6, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 345, y: 420 - jitterY() * 0.6, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
+    pushTower({ id: 'n3', x: 655, y: 180 + jitterY() * 0.6, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
+    pushTower({ id: 'n4', x: 650, y: 425 - jitterY() * 0.6, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'e1', x: 845, y: 195, faction: 'enemyA', type: 'fortress', level: 2, troops: 18 });
+    pushTower({ id: 'e2', x: 835, y: 405, faction: 'enemyA', type: 'normal', level: 1, troops: 14 });
+    pushNode(265, 300, 'gold');
+    pushNode(735, 300, 'gold');
+    pushNode(390, 300, 'silver');
+    pushNode(610, 300, 'silver');
+    pushMine(310, 235);
+    pushMine(690, 365);
+  } else if (archetype === 'river_island_neutral') {
+    requiresBridges = true;
+    const islandType: TowerType = rng() > 0.45 ? 'factory' : 'fortress';
+    water = [
+      { x: 500, y: 300, rx: 46, ry: 375, rot: 0 },
+      // Central widened basin creating a dry island surrounded by water
+      { x: 500, y: 300, rx: 108, ry: 108, rot: 0, innerRx: 46, innerRy: 46 },
+    ];
+    pushTower({ id: 'p1', x: 150, y: 200, faction: 'player', type: 'normal', level: 2, troops: 19 });
+    pushTower({ id: 'p2', x: 155, y: 400, faction: 'player', type: 'factory', level: 1, troops: 14 });
+    pushTower({ id: 'n1', x: 315, y: 170, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 315, y: 430, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n3', x: 500, y: 300, faction: 'neutral', type: islandType, level: 2, troops: 12 });
+    pushTower({ id: 'n4', x: 685, y: 170, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n5', x: 685, y: 430, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'e1', x: 850, y: 200, faction: 'enemyA', type: 'fortress', level: 2, troops: 18 });
+    pushTower({ id: 'e2', x: 845, y: 400, faction: 'enemyA', type: 'normal', level: 1, troops: 14 });
+    pushNode(255, 300, 'gold');
+    pushNode(745, 300, 'gold');
+    pushNode(365, 95, 'silver');
+    pushNode(635, 505, 'silver');
+    pushMine(315, 300);
+    pushMine(685, 300);
+  } else if (archetype === 'river_player_moat') {
+    requiresBridges = true;
+    const moatY = rng() > 0.5 ? 185 : 415;
+    const mainY = moatY < 300 ? 405 : 195;
+    water = [
+      { x: 525, y: 300, rx: 46, ry: 375, rot: randRange(rng, -0.04, 0.04) },
+      // Special player tower surrounded by a moat on the player's bank!
+      { x: 205, y: moatY, rx: 86, ry: 86, rot: 0, innerRx: 44, innerRy: 44 },
+    ];
+    pushTower({ id: 'p1', x: 165, y: mainY, faction: 'player', type: 'normal', level: 2, troops: 20 });
+    pushTower({ id: 'p2', x: 205, y: moatY, faction: 'player', type: rng() > 0.4 ? 'factory' : 'fortress', level: 2, troops: 18 });
+    pushTower({ id: 'n1', x: 375, y: mainY - (mainY < 300 ? 15 : -15), faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 390, y: moatY, faction: 'neutral', type: 'normal', level: 1, troops: 8 });
+    pushTower({ id: 'n3', x: 675, y: 180, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
+    pushTower({ id: 'n4', x: 675, y: 420, faction: 'neutral', type: 'normal', level: 1, troops: 8 });
+    pushTower({ id: 'e1', x: 850, y: 200, faction: 'enemyA', type: 'fortress', level: 2, troops: 18 });
+    pushTower({ id: 'e2', x: 845, y: 405, faction: 'enemyA', type: 'factory', level: 1, troops: 15 });
+    pushNode(345, 300, 'gold');
+    pushNode(720, 300, 'gold');
+    pushNode(640, 100, 'silver');
+    pushMine(665, 300);
+    pushMinefield(750, 300, 2, 24, 34);
+  } else if (archetype === 'river_enemy_moat') {
+    requiresBridges = true;
+    const moatY = rng() > 0.5 ? 200 : 400;
+    const openY = moatY < 300 ? 410 : 190;
+    water = [
+      { x: 475, y: 300, rx: 46, ry: 375, rot: randRange(rng, -0.04, 0.04) },
+      // Special enemy bastion surrounded by water on the rival's bank!
+      { x: 795, y: moatY, rx: 88, ry: 88, rot: 0, innerRx: 44, innerRy: 44 },
+    ];
+    pushTower({ id: 'p1', x: 150, y: 195, faction: 'player', type: 'normal', level: 2, troops: 20 });
+    pushTower({ id: 'p2', x: 155, y: 405, faction: 'player', type: 'factory', level: 1, troops: 15 });
+    pushTower({ id: 'n1', x: 325, y: 180, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 325, y: 420, faction: 'neutral', type: maybeMirrorType(rng), level: 1, troops: 8 });
+    pushTower({ id: 'n3', x: 615, y: moatY, faction: 'neutral', type: 'normal', level: 1, troops: 8 });
+    pushTower({ id: 'n4', x: 625, y: openY, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'e1', x: 795, y: moatY, faction: 'enemyA', type: 'fortress', level: 2, troops: 19 });
+    pushTower({ id: 'e2', x: 840, y: openY, faction: 'enemyA', type: 'factory', level: 1, troops: 15 });
+    pushNode(265, 300, 'gold');
+    pushNode(655, 300, 'silver');
+    pushNode(350, 95, 'silver');
+    pushMine(310, 300);
+    pushMine(635, 300);
+  } else if (archetype === 'river_dual_moat') {
+    requiresBridges = true;
+    const pMoatY = 195;
+    const eMoatY = 405;
+    water = [
+      { x: 500, y: 300, rx: 44, ry: 375, rot: 0 },
+      // Isolated special tower on the player's side
+      { x: 200, y: pMoatY, rx: 84, ry: 84, rot: 0, innerRx: 43, innerRy: 43 },
+      // Isolated special tower on the enemy's side
+      { x: 800, y: eMoatY, rx: 84, ry: 84, rot: 0, innerRx: 43, innerRy: 43 },
+    ];
+    pushTower({ id: 'p1', x: 200, y: pMoatY, faction: 'player', type: 'factory', level: 2, troops: 18 });
+    pushTower({ id: 'p2', x: 155, y: 410, faction: 'player', type: 'normal', level: 2, troops: 19 });
+    pushTower({ id: 'n1', x: 365, y: 300, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 365, y: 455, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n3', x: 635, y: 145, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n4', x: 635, y: 300, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'e1', x: 845, y: 190, faction: 'enemyA', type: 'normal', level: 2, troops: 18 });
+    pushTower({ id: 'e2', x: 800, y: eMoatY, faction: 'enemyA', type: 'fortress', level: 2, troops: 18 });
+    pushNode(355, 130, 'gold');
+    pushNode(645, 470, 'gold');
+    pushNode(265, 315, 'silver');
+    pushNode(735, 285, 'silver');
+    pushMine(290, 415);
+    pushMine(710, 185);
+  } else if (archetype === 'twin_bridge') {
     water = [{ x: 500, y: 300, rx: 46, ry: 340, rot: randRange(rng, -0.05, 0.05) }];
     const b1y = round(randRange(rng, 145, 185));
     const b2y = round(600 - b1y);
@@ -443,8 +638,8 @@ export function generateLevel(id: number): LevelDef {
   }
 
   const goldReward = round(170 + (isBossMilestone ? 85 : (id % 5) * 14));
-  const parTime = round(88 + towers.length * 3);
-  const decor = buildSafeDecor(rng, towers, nodes);
+  const parTime = round((useRiver ? 105 : 88) + towers.length * 3);
+  const decor = buildSafeDecor(rng, towers, nodes, water ?? []);
 
   return {
     id,
@@ -457,6 +652,7 @@ export function generateLevel(id: number): LevelDef {
     goldReward,
     water,
     bridges,
+    requiresBridges,
     towers,
     nodes,
     mines,

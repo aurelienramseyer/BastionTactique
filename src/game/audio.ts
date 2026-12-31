@@ -246,6 +246,23 @@ class SoundEngine {
     }
   }
 
+  // Tactile timber knock when a builder places a bridge section
+  playBridgePlank() {
+    if (!this.canPlay('bridgePlank', 85)) return;
+    const f = 195 + Math.random() * 45;
+    this.tone(f, f * 0.62, 0.085, 'triangle', 0.14);
+    this.noiseBurst(0.055, 980, 1.8, 0.12);
+  }
+
+  // Bright wooden-bell chord when a bridge connects both banks
+  playBridgeComplete() {
+    if (!this.canPlay('bridgeDone', 140)) return;
+    this.tone(392, 392, 0.18, 'triangle', 0.15, 0);
+    this.tone(493.88, 493.88, 0.22, 'triangle', 0.14, 0.05);
+    this.tone(587.33, 587.33, 0.28, 'sine', 0.14, 0.1);
+    this.tone(783.99, 783.99, 0.36, 'sine', 0.11, 0.15);
+  }
+
   // Level Victory fanfare
   playVictory() {
     if (this.muted || !this.ctx || !this.masterGain) return;

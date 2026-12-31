@@ -113,6 +113,8 @@ export interface WaterZone {
   rx: number;
   ry: number;
   rot: number;
+  innerRx?: number; // optional dry island cutout for moat rings around special towers
+  innerRy?: number;
 }
 
 export interface BridgeProp {
@@ -121,6 +123,24 @@ export interface BridgeProp {
   x2: number;
   y2: number;
   width: number;
+}
+
+export interface BuildableBridge {
+  key: string;
+  idA: string;
+  idB: string;
+  tStart: number;
+  tEnd: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  fromA: number;
+  fromB: number;
+  segmentsBuilt: number;
+  totalSegments: number;
+  complete: boolean;
+  builtFlash: number;
 }
 
 export interface AiConfig {
@@ -155,6 +175,7 @@ export interface LevelDef {
   minefields?: MinefieldDef[];
   water?: WaterZone[];
   bridges?: BridgeProp[];
+  requiresBridges?: boolean;
   decor?: DecorProp[];
   ai: AiConfig;
 }
@@ -286,6 +307,8 @@ export interface Unit {
   laneId: string;
   toKind: 'tower' | 'node';
   carrying: ResourceKind | null;
+  carryingPlank?: boolean;
+  buildingBridgeKey?: string | null;
   returning: boolean;
   tier: UnitTier;
   cost: number;
