@@ -1221,6 +1221,13 @@ export class TowerWarEngine {
     return id1 < id2 ? `${id1}|${id2}` : `${id2}|${id1}`;
   }
 
+  private getBridgeKeyForLane(fromId: string, toId: string, toKind: 'tower' | 'node' = 'tower'): string {
+    if (toKind === 'node') {
+      return `${fromId}|node:${toId}`;
+    }
+    return this.getBridgeKey(fromId, toId);
+  }
+
   private getWaterIntervalsForPair(
     a: { x: number; y: number },
     b: { x: number; y: number }
@@ -1306,17 +1313,23 @@ export class TowerWarEngine {
     return { tStart, tEnd, x1, y1, x2, y2, totalSegments };
   }
 
-  private getOrCreateBridgeForPair(fromId: string, toId: string): BuildableBridge | null {
+  private getOrCreateBridgeForPair(
+    fromId: string,
+    toId: string,
+    toKind: 'tower' | 'node' = 'tower'
+  ): BuildableBridge | null {
     if (!this.currentLevel.requiresBridges) return null;
-    const key = this.getBridgeKey(fromId, toId);
+    const key = this.getBridgeKeyForLane(fromId, toId, toKind);
     const existing = this.buildableBridges.get(key);
     if (existing) return existing;
-    const idA = fromId < toId ? fromId : toId;
-    const idB = fromId < toId ? toId : fromId;
-    const towerA = this.getTower(idA);
-    const towerB = this.getTower(idB);
-    if (!towerA || !towerB) return null;
-    const span = this.getWaterSpanForPair(towerA, towerB);
+
+    // For resource nodes, always orient A = tower so builders march out from the tower bank
+    const idA = toKind === 'node' ? fromId : fromId < toId ? fromId : toId;
+    const idB = toKind === 'node' ? toId : fromId < toId ? toId : fromId;
+    const endA = this.getEndpoint(idA, 'tower');
+    const endB = this.getEndpoint(idB, toKind);
+    if (!endA || !endB) return null;
+    const span = this.getWaterSpanForPair(endA, endB);
     if (!span) return null;
     const bridge: BuildableBridge = {
       key,
@@ -1344,17 +1357,17 @@ export class TowerWarEngine {
     to: { id?: string; x: number; y: number; kind?: 'tower' | 'node' }
   ): { bridge: BuildableBridge; span: { x1: number; y1: number; x2: number; y2: number }; ix: number; iy: number } | null {
     if (!this.currentLevel.requiresBridges) return null;
-    if (to.kind === 'node') return null;
     const span = this.getWaterSpanForPair(from, to);
     if (!span) return null;
-    const pairKey = from.id && to.id ? this.getBridgeKey(from.id, to.id) : null;
+    const toKind = to.kind === 'node' ? 'node' : 'tower';
+    const pairKey = from.id && to.id ? this.getBridgeKeyForLane(from.id, to.id, toKind) : null;
 
     for (const br of this.buildableBridges.values()) {
       if (pairKey && br.key === pairKey) continue;
       // Ignore abandoned empty blueprints (no planks built and no active lane)
       if (br.segmentsBuilt <= 0) {
         const hasActiveLane = this.lanes.some(
-          (l) => l.toKind === 'tower' && this.getBridgeKey(l.fromId, l.toId) === br.key
+          (l) => this.getBridgeKeyForLane(l.fromId, l.toId, l.toKind) === br.key
         );
         if (!hasActiveLane) continue;
       }
@@ -1415,12 +1428,10 @@ export class TowerWarEngine {
     to: { id?: string; x: number; y: number; kind?: 'tower' | 'node' }
   ): boolean {
     if (this.getBlockingTower(from, to) !== null) return true;
-    // Prevent direct resource-node supply lanes from walking across open water
-    if (to.kind === 'node' && this.getWaterIntervalsForPair(from, to).length > 0) return true;
     // Prevent a single bridge from jumping across dry land between two separate water zones
-    if (to.kind !== 'node' && this.getWaterIntervalsForPair(from, to).length > 1) return true;
+    if (this.getWaterIntervalsForPair(from, to).length > 1) return true;
     // Prevent bridges from crossing each other
-    if (to.kind !== 'node' && this.getCrossingBridge(from, to) !== null) return true;
+    if (this.getCrossingBridge(from, to) !== null) return true;
     return false;
   }
 
@@ -1440,8 +1451,8 @@ export class TowerWarEngine {
     }
     if (this.isLaneBlocked(from, to)) return false;
 
-    // Register a buildable bridge immediately if this tower-to-tower lane crosses water
-    const bridge = toKind === 'tower' ? this.getOrCreateBridgeForPair(fromId, toId) : null;
+    // Register a buildable bridge immediately if this lane (to a tower or resource node) crosses water
+    const bridge = this.getOrCreateBridgeForPair(fromId, toId, toKind);
 
     // Duplicate lane? Just bump its flash
     const existing = this.lanes.find((l) => l.fromId === fromId && l.toId === toId && l.toKind === toKind);
@@ -1950,7 +1961,7 @@ export class TowerWarEngine {
     from.pendingTier = this.getScheduledUnitTier(from, nextCount + 1);
     from.squash = Math.max(from.squash, tier >= 4 ? 0.16 : tier === 3 ? 0.12 : 0.075);
 
-    const bridge = lane.toKind === 'tower' ? this.getOrCreateBridgeForPair(from.id, to.id) : null;
+    const bridge = this.getOrCreateBridgeForPair(from.id, to.id, lane.toKind);
     const isBuildingBridge = Boolean(bridge && !bridge.complete);
     const len = this.approxLaneLength(from, to, lane.curveOffset);
     const lateralSpread = bridge ? (tier >= 4 ? 1.5 : 3.2) : tier >= 4 ? 3 : tier === 3 ? 5 : 8.5;
@@ -2025,7 +2036,7 @@ export class TowerWarEngine {
     const to = this.getEndpoint(lane.toId, lane.toKind);
     if (!to) return false;
 
-    const bridge = lane.toKind === 'tower' ? this.getOrCreateBridgeForPair(from.id, to.id) : null;
+    const bridge = this.getOrCreateBridgeForPair(from.id, to.id, lane.toKind);
     const isBuildingBridge = Boolean(bridge && !bridge.complete);
     const len = this.approxLaneLength(from, to, lane.curveOffset);
     const lateralSpread = bridge ? (u.tier >= 4 ? 1.5 : 3.2) : u.tier >= 4 ? 3 : u.tier === 3 ? 5 : 8.5;
@@ -2783,7 +2794,7 @@ export class TowerWarEngine {
     for (const br of this.buildableBridges.values()) {
       if (br.segmentsBuilt <= 0) {
         const hasActiveLane = this.lanes.some(
-          (l) => l.toKind === 'tower' && this.getBridgeKey(l.fromId, l.toId) === br.key
+          (l) => this.getBridgeKeyForLane(l.fromId, l.toId, l.toKind) === br.key
         );
         if (!hasActiveLane) continue;
       }
@@ -3050,15 +3061,15 @@ export class TowerWarEngine {
       const dist = Math.hypot(snapX - src.x, snapY - src.y);
       if (dist < 16) continue;
       const blocker = target ? this.getBlockingTower(src, target) : null;
-      const multiWaterGap = target && target.kind === 'tower' ? this.getMultiWaterGapPoint(src, target) : null;
-      const crossing = target && target.kind === 'tower' ? this.getCrossingBridge(src, target) : null;
+      const multiWaterGap = target ? this.getMultiWaterGapPoint(src, target) : null;
+      const crossing = target ? this.getCrossingBridge(src, target) : null;
       const isBlocked =
         blocker !== null ||
         multiWaterGap !== null ||
         crossing !== null ||
         (target ? this.isLaneBlocked(src, target) : false);
       const previewSpan =
-        target && target.kind === 'tower' && (!isBlocked || crossing !== null)
+        target && (!isBlocked || crossing !== null)
           ? this.getWaterSpanForPair(src, target)
           : null;
       if (previewSpan) {
