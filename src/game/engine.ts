@@ -1221,26 +1221,79 @@ export class TowerWarEngine {
     return id1 < id2 ? `${id1}|${id2}` : `${id2}|${id1}`;
   }
 
-  private getWaterSpanForPair(
+  private getWaterIntervalsForPair(
     a: { x: number; y: number },
     b: { x: number; y: number }
-  ): { tStart: number; tEnd: number; x1: number; y1: number; x2: number; y2: number; totalSegments: number } | null {
-    if (!this.currentLevel.requiresBridges || !this.currentLevel.water?.length) return null;
-    const samples = 64;
-    let firstT = -1;
-    let lastT = -1;
+  ): Array<{ startT: number; endT: number }> {
+    if (!this.currentLevel.requiresBridges || !this.currentLevel.water?.length) return [];
+    const totalDist = Math.hypot(b.x - a.x, b.y - a.y);
+    if (totalDist < 10) return [];
+    // Fine ~5px sampling prevents missing narrow gaps or over-extending onto dry banks
+    const samples = Math.max(80, Math.ceil(totalDist / 5));
+    const raw: Array<{ startT: number; endT: number }> = [];
+    let inWater = false;
+    let curStart = 0;
+
     for (let i = 1; i < samples; i++) {
       const t = i / samples;
       const px = a.x + (b.x - a.x) * t;
       const py = a.y + (b.y - a.y) * t;
-      if (this.isPointInWater(px, py)) {
-        if (firstT < 0) firstT = t;
-        lastT = t;
+      const wet = this.isPointInWater(px, py);
+      if (wet && !inWater) {
+        inWater = true;
+        curStart = t;
+      } else if (!wet && inWater) {
+        inWater = false;
+        raw.push({ startT: curStart, endT: (i - 1) / samples });
       }
     }
-    if (firstT < 0 || lastT <= firstT) return null;
-    // Slight bank overlap so wooden bridge ends rest cleanly on dry shores
-    const padT = Math.min(0.03, 8 / Math.max(80, Math.hypot(b.x - a.x, b.y - a.y)));
+    if (inWater) {
+      raw.push({ startT: curStart, endT: (samples - 1) / samples });
+    }
+    if (raw.length <= 1) return raw;
+
+    // Merge only tiny sliver gaps (<= 24px, e.g., forked channel center on Level 12)
+    // while keeping genuine dry-land gaps (moat + river on Levels 13–15) strictly separate
+    const mergeGapT = 24 / totalDist;
+    const merged: Array<{ startT: number; endT: number }> = [raw[0]];
+    for (let i = 1; i < raw.length; i++) {
+      const prev = merged[merged.length - 1];
+      if (raw[i].startT - prev.endT <= mergeGapT) {
+        prev.endT = raw[i].endT;
+      } else {
+        merged.push(raw[i]);
+      }
+    }
+    return merged;
+  }
+
+  private getMultiWaterGapPoint(
+    a: { x: number; y: number },
+    b: { x: number; y: number }
+  ): { x: number; y: number } | null {
+    const intervals = this.getWaterIntervalsForPair(a, b);
+    if (intervals.length < 2) return null;
+    const midT = (intervals[0].endT + intervals[1].startT) * 0.5;
+    return {
+      x: a.x + (b.x - a.x) * midT,
+      y: a.y + (b.y - a.y) * midT,
+    };
+  }
+
+  private getWaterSpanForPair(
+    a: { x: number; y: number },
+    b: { x: number; y: number }
+  ): { tStart: number; tEnd: number; x1: number; y1: number; x2: number; y2: number; totalSegments: number } | null {
+    const intervals = this.getWaterIntervalsForPair(a, b);
+    // Only build a single continuous bridge over a single contiguous water crossing
+    if (intervals.length !== 1) return null;
+    const firstT = intervals[0].startT;
+    const lastT = intervals[0].endT;
+    if (lastT <= firstT) return null;
+
+    const totalDist = Math.hypot(b.x - a.x, b.y - a.y);
+    // Slight shoreline overlap so bridge ends seat cleanly on the wet banks (not far inland)
+    const padT = Math.min(0.025, 5 / Math.max(80, totalDist));
     const tStart = Math.max(0.05, firstT - padT);
     const tEnd = Math.min(0.95, lastT + padT);
     const x1 = a.x + (b.x - a.x) * tStart;
@@ -1248,7 +1301,8 @@ export class TowerWarEngine {
     const x2 = a.x + (b.x - a.x) * tEnd;
     const y2 = a.y + (b.y - a.y) * tEnd;
     const spanLen = Math.hypot(x2 - x1, y2 - y1);
-    const totalSegments = Math.max(3, Math.min(7, Math.round(spanLen / 22)));
+    // Keep every plank segment consistently sized (~20px) so no segment looks like 2 chunks at once
+    const totalSegments = Math.max(2, Math.round(spanLen / 20));
     return { tStart, tEnd, x1, y1, x2, y2, totalSegments };
   }
 
@@ -1362,7 +1416,9 @@ export class TowerWarEngine {
   ): boolean {
     if (this.getBlockingTower(from, to) !== null) return true;
     // Prevent direct resource-node supply lanes from walking across open water
-    if (to.kind === 'node' && this.getWaterSpanForPair(from, to) !== null) return true;
+    if (to.kind === 'node' && this.getWaterIntervalsForPair(from, to).length > 0) return true;
+    // Prevent a single bridge from jumping across dry land between two separate water zones
+    if (to.kind !== 'node' && this.getWaterIntervalsForPair(from, to).length > 1) return true;
     // Prevent bridges from crossing each other
     if (to.kind !== 'node' && this.getCrossingBridge(from, to) !== null) return true;
     return false;
@@ -1710,8 +1766,10 @@ export class TowerWarEngine {
           if (u.t >= tFrontier) {
             if (isFromA) {
               bridge.fromA += 1;
+              bridge.lastBuiltSide = 'A';
             } else {
               bridge.fromB += 1;
+              bridge.lastBuiltSide = 'B';
             }
             bridge.segmentsBuilt = bridge.fromA + bridge.fromB;
             bridge.builtFlash = 1.0;
@@ -2792,16 +2850,20 @@ export class TowerWarEngine {
         g.stroke();
       }
 
-      const drawPlankBlock = (startSeg: number, count: number) => {
+      const drawPlankBlock = (startSeg: number, count: number, side: 'A' | 'B') => {
         for (let i = 0; i < count; i++) {
           const sx = (startSeg + i) * segLen;
           const pw = Math.max(4, segLen - 2);
+          const isNewestPlank =
+            br.builtFlash > 0.25 &&
+            br.lastBuiltSide === side &&
+            (side === 'A' ? i === count - 1 : i === 0);
           // Drop shadow on water
           g.fillStyle = 'rgba(15, 23, 42, 0.24)';
           this.roundRect(g, sx + 1, -halfW + 4, pw, width - 2, 3);
           g.fill();
-          // Warm timber deck plank
-          g.fillStyle = br.builtFlash > 0.25 && i === count - 1 ? '#fef08a' : '#d9be91';
+          // Warm timber deck plank (only flash the exact plank just laid!)
+          g.fillStyle = isNewestPlank ? '#fef08a' : '#d9be91';
           this.roundRect(g, sx + 1, -halfW + 1, pw, width - 2, 3);
           g.fill();
           // Side rail beams
@@ -2818,8 +2880,8 @@ export class TowerWarEngine {
         }
       };
 
-      if (br.fromA > 0) drawPlankBlock(0, br.fromA);
-      if (br.fromB > 0) drawPlankBlock(br.totalSegments - br.fromB, br.fromB);
+      if (br.fromA > 0) drawPlankBlock(0, br.fromA, 'A');
+      if (br.fromB > 0) drawPlankBlock(br.totalSegments - br.fromB, br.fromB, 'B');
 
       g.restore();
     }
@@ -2988,9 +3050,13 @@ export class TowerWarEngine {
       const dist = Math.hypot(snapX - src.x, snapY - src.y);
       if (dist < 16) continue;
       const blocker = target ? this.getBlockingTower(src, target) : null;
+      const multiWaterGap = target && target.kind === 'tower' ? this.getMultiWaterGapPoint(src, target) : null;
       const crossing = target && target.kind === 'tower' ? this.getCrossingBridge(src, target) : null;
       const isBlocked =
-        blocker !== null || crossing !== null || (target ? this.isLaneBlocked(src, target) : false);
+        blocker !== null ||
+        multiWaterGap !== null ||
+        crossing !== null ||
+        (target ? this.isLaneBlocked(src, target) : false);
       const previewSpan =
         target && target.kind === 'tower' && (!isBlocked || crossing !== null)
           ? this.getWaterSpanForPair(src, target)
@@ -3049,9 +3115,9 @@ export class TowerWarEngine {
       g.fill();
       g.restore();
 
-      // Crisp red X badge on the obstructing tower or crossing bridge point when blocked
-      const badgeX = blocker ? blocker.x : crossing ? crossing.ix : null;
-      const badgeY = blocker ? blocker.y : crossing ? crossing.iy : null;
+      // Crisp red X badge on the obstructing tower, dry-land gap, or crossing bridge point when blocked
+      const badgeX = blocker ? blocker.x : multiWaterGap ? multiWaterGap.x : crossing ? crossing.ix : null;
+      const badgeY = blocker ? blocker.y : multiWaterGap ? multiWaterGap.y : crossing ? crossing.iy : null;
       if (badgeX !== null && badgeY !== null) {
         g.save();
         g.translate(badgeX, badgeY);

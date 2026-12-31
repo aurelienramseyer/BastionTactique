@@ -144,6 +144,7 @@ export interface BuildableBridge {
   totalSegments: number;
   complete: boolean;
   builtFlash: number;
+  lastBuiltSide?: 'A' | 'B';
 }
 
 export interface AiConfig {
