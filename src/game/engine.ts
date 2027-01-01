@@ -457,8 +457,8 @@ export class TowerWarEngine {
   }
 
   private computeTowerRadius(type: Tower['type'], level: 1 | 2 | 3): number {
-    const base = type === 'fortress' ? 37 : type === 'factory' ? 35 : 34;
-    return base + (level - 1) * 5;
+    const base = type === 'fortress' ? 28 : type === 'factory' ? 26.5 : 25.5;
+    return base + (level - 1) * 3.8;
   }
 
   private buildBackgroundCache() {
@@ -545,7 +545,7 @@ export class TowerWarEngine {
     for (const t of this.currentLevel.towers) {
       g.fillStyle = 'rgba(255, 255, 255, 0.28)';
       g.beginPath();
-      g.arc(t.x, t.y + 3, this.computeTowerRadius(t.type, t.level) + 18, 0, Math.PI * 2);
+      g.arc(t.x, t.y + 3, this.computeTowerRadius(t.type, t.level) + 12, 0, Math.PI * 2);
       g.fill();
     }
 
@@ -3646,13 +3646,13 @@ export class TowerWarEngine {
       g.fillStyle = pal.primary;
       g.globalAlpha = 0.22;
       g.beginPath();
-      g.arc(0, 2, r + 18, 0, Math.PI * 2);
+      g.arc(0, 2, r + 12, 0, Math.PI * 2);
       g.fill();
       g.strokeStyle = pal.primary;
       g.globalAlpha = 0.55;
-      g.lineWidth = 2.6;
+      g.lineWidth = 2.2;
       g.beginPath();
-      g.arc(0, 2, r + 18, 0, Math.PI * 2);
+      g.arc(0, 2, r + 12, 0, Math.PI * 2);
       g.stroke();
       g.restore();
     }
@@ -3660,19 +3660,19 @@ export class TowerWarEngine {
     // Selection or hover focus ring
     if (isHovered || isSelected) {
       g.strokeStyle = isOwned ? pal.deep : '#475569';
-      g.lineWidth = 3;
+      g.lineWidth = 2.6;
       g.globalAlpha = isSelected ? 0.9 : 0.5;
       g.beginPath();
-      g.arc(0, 0, r + 10, 0, Math.PI * 2);
+      g.arc(0, 0, r + 7.5, 0, Math.PI * 2);
       g.stroke();
       g.globalAlpha = 1;
     }
 
     // Architectural drop shadow tailored to each distinct tower silhouette (always screen-down)
-    const shX = this.portraitRotated ? -9 : 0;
-    const shY = this.portraitRotated ? 0 : 9;
-    const exX = this.portraitRotated ? -6 : 0;
-    const exY = this.portraitRotated ? 0 : 6;
+    const shX = this.portraitRotated ? -7 : 0;
+    const shY = this.portraitRotated ? 0 : 7;
+    const exX = this.portraitRotated ? -4.5 : 0;
+    const exY = this.portraitRotated ? 0 : 4.5;
     g.fillStyle = 'rgba(15, 23, 42, 0.22)';
     if (t.type === 'fortress') {
       this.drawOctagon(g, shX, shY, r + 4);
@@ -3713,16 +3713,16 @@ export class TowerWarEngine {
       // 4 heavy corner bastion shields in deep faction color with crisp light trim
       for (let i = 0; i < 4; i++) {
         const a = i * (Math.PI / 2) + Math.PI / 4;
-        const bx = Math.cos(a) * (r + 2);
-        const by = Math.sin(a) * (r + 2);
+        const bx = Math.cos(a) * (r + 1.5);
+        const by = Math.sin(a) * (r + 1.5);
         g.save();
         g.translate(bx, by);
         g.rotate(a);
         g.fillStyle = pal.deep;
-        this.roundRect(g, -6.5, -7, 13, 14, 3);
+        this.roundRect(g, -5, -5.5, 10, 11, 2.5);
         g.fill();
         g.strokeStyle = isOwned ? pal.light : '#cbd5e1';
-        g.lineWidth = 1.6;
+        g.lineWidth = 1.4;
         g.stroke();
         g.restore();
       }
@@ -3733,59 +3733,59 @@ export class TowerWarEngine {
       if (t.turretCharge > 0.05) {
         g.fillStyle = `rgba(245, 158, 11, ${0.35 + t.turretCharge * 0.6})`;
         g.beginPath();
-        g.arc(r + 12, 0, 6 + t.turretCharge * 7, 0, Math.PI * 2);
+        g.arc(r + 10, 0, 5 + t.turretCharge * 6, 0, Math.PI * 2);
         g.fill();
       }
       g.fillStyle = 'rgba(15,23,42,0.28)';
-      this.roundRect(g, r * 0.28, -6.5 + 3, r * 0.92, 13, 3);
+      this.roundRect(g, r * 0.3, -5.5 + 2.5, r * 0.85, 11, 2.5);
       g.fill();
 
       g.fillStyle = '#0f172a';
-      this.roundRect(g, r * 0.26, -7.2, r * 0.9, 5.5, 2.2);
+      this.roundRect(g, r * 0.28, -6.0, r * 0.85, 4.8, 2);
       g.fill();
-      this.roundRect(g, r * 0.26, 1.7, r * 0.9, 5.5, 2.2);
+      this.roundRect(g, r * 0.28, 1.2, r * 0.85, 4.8, 2);
       g.fill();
       g.fillStyle = '#f59e0b';
-      g.fillRect(r * 0.96, -7.6, 5.5, 6.2);
-      g.fillRect(r * 0.96, 1.4, 5.5, 6.2);
+      g.fillRect(r * 0.94, -6.4, 4.8, 5.4);
+      g.fillRect(r * 0.94, 1.0, 4.8, 5.4);
       g.fillStyle = '#334155';
-      this.roundRect(g, r * 0.22, -9.2, 11, 18.4, 3);
+      this.roundRect(g, r * 0.24, -7.8, 9.2, 15.6, 2.5);
       g.fill();
       g.restore();
     } else if (t.type === 'factory') {
       // === RAPIDE (Spinning gear wheel painted vividly in owner's faction color) ===
       const spin = this.totalTime * (isOwned ? 0.68 : 0.12);
       g.fillStyle = pal.deep;
-      this.drawGearSilhouette(g, exX, exY, r + 5, 8, spin);
+      this.drawGearSilhouette(g, exX, exY, r + 4, 8, spin);
       g.fill();
 
       // Main spinning cog wheel in owner's faction color (never mistaken for Amber!)
       g.fillStyle = pal.primary;
       g.strokeStyle = strokeClr;
-      g.lineWidth = 2.2;
-      this.drawGearSilhouette(g, 0, 0, r + 4.5, 8, spin);
+      g.lineWidth = 2;
+      this.drawGearSilhouette(g, 0, 0, r + 3.5, 8, spin);
       g.fill();
       g.stroke();
 
       // Crisp inner ring housing
       g.fillStyle = pal.deep;
       g.beginPath();
-      g.arc(0, 0, r - 3.5, 0, Math.PI * 2);
+      g.arc(0, 0, r - 2.6, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = pal.primary;
       g.beginPath();
-      g.arc(0, 0, r - 5.5, 0, Math.PI * 2);
+      g.arc(0, 0, r - 4.2, 0, Math.PI * 2);
       g.fill();
     } else {
       // === CASERNE (Classic round keep painted solidly in owner's faction color) ===
       g.fillStyle = pal.deep;
       g.beginPath();
-      g.arc(exX, exY, r + 1.5, 0, Math.PI * 2);
+      g.arc(exX, exY, r + 1.2, 0, Math.PI * 2);
       g.fill();
 
       g.fillStyle = pal.primary;
       g.strokeStyle = strokeClr;
-      g.lineWidth = t.level >= 2 ? 3 : 2.2;
+      g.lineWidth = t.level >= 2 ? 2.6 : 2;
       g.beginPath();
       g.arc(0, 0, r, 0, Math.PI * 2);
       g.fill();
@@ -3797,26 +3797,26 @@ export class TowerWarEngine {
         g.save();
         g.rotate(a);
         g.fillStyle = pal.deep;
-        this.roundRect(g, r - 5, -4.5, 7.5, 9, 2);
+        this.roundRect(g, r - 4, -3.5, 6, 7, 1.8);
         g.fill();
         g.fillStyle = isOwned ? pal.tint : '#ffffff';
-        this.roundRect(g, r - 6, -3.5, 6.2, 7, 1.8);
+        this.roundRect(g, r - 4.8, -2.7, 5, 5.4, 1.5);
         g.fill();
         g.restore();
       }
     }
 
-    // Production fill progress arc around inner courtyard
+    // Production fill progress arc around inner courtyard (slimmer wall keeps numbers big!)
     if (isOwned) {
-      const arcR = t.type === 'fortress' ? r - 8.5 : r - 7.5;
+      const arcR = t.type === 'fortress' ? r - 5.2 : r - 4.8;
       g.strokeStyle = 'rgba(255,255,255,0.28)';
-      g.lineWidth = 4.6;
+      g.lineWidth = 3.4;
       g.beginPath();
       g.arc(0, 0, arcR, 0, Math.PI * 2);
       g.stroke();
 
       g.strokeStyle = upgradeReady ? '#fde047' : '#ffffff';
-      g.lineWidth = 4.6;
+      g.lineWidth = 3.4;
       g.lineCap = 'round';
       g.beginPath();
       g.arc(0, 0, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fillRatio);
@@ -3827,11 +3827,11 @@ export class TowerWarEngine {
     // crisp light stone with dark slate number for NEUTRAL towers!
     g.fillStyle = isOwned ? pal.primary : '#f1f5f9';
     g.beginPath();
-    g.arc(0, 0, r - 12, 0, Math.PI * 2);
+    g.arc(0, 0, r - 8, 0, Math.PI * 2);
     g.fill();
     if (isOwned) {
       g.strokeStyle = 'rgba(255,255,255,0.35)';
-      g.lineWidth = 1.6;
+      g.lineWidth = 1.4;
       g.stroke();
 
       // Subtle inner construction arc showing progress of the next unit being built
@@ -3840,10 +3840,10 @@ export class TowerWarEngine {
         const pendingCost = UNIT_TIER_META[t.pendingTier].cost;
         const buildRatio = Math.min(1, t.buildReserve / Math.max(1, pendingCost));
         g.strokeStyle = t.pendingTier >= 4 ? '#fde047' : 'rgba(255, 255, 255, 0.82)';
-        g.lineWidth = 2.6;
+        g.lineWidth = 2.0;
         g.lineCap = 'round';
         g.beginPath();
-        g.arc(0, 0, r - 14.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * buildRatio);
+        g.arc(0, 0, r - 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * buildRatio);
         g.stroke();
       }
     }
@@ -3855,12 +3855,13 @@ export class TowerWarEngine {
     }
 
     // Crisp faction emblem at crown (non-hue-only shape affordance)
-    this.drawFactionEmblem(g, t.faction, 0, -r + 6.5, 4.8);
+    this.drawFactionEmblem(g, t.faction, 0, -r + 4.5, 3.8);
 
     // Crisp golden-white lightning bolt icon inside top rim of RAPIDE towers
     if (t.type === 'factory') {
       g.save();
-      g.translate(0, -r * 0.44);
+      g.translate(0, -r * 0.54);
+      g.scale(0.8, 0.8);
       g.fillStyle = isOwned ? '#fef08a' : '#d97706';
       g.beginPath();
       g.moveTo(1.5, -5.8);
@@ -3874,14 +3875,14 @@ export class TowerWarEngine {
       g.restore();
     }
 
-    // BIG bold troop integer readout (crisp white on owned, dark slate on neutral)
+    // BIG bold troop integer readout (kept nearly full size for crystal-clear legibility!)
     const shownTroops = t.troops > 0 && t.troops < 1 ? 1 : Math.floor(t.troops);
-    const fontSize = t.level === 3 ? 27 : t.level === 2 ? 25 : 23;
+    const fontSize = t.level === 3 ? 24 : t.level === 2 ? 22 : 20;
     g.fillStyle = isOwned ? '#ffffff' : '#1e293b';
     g.font = `800 ${fontSize}px "Outfit", sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(String(shownTroops), 0, t.type === 'factory' ? 4 : 1.5);
+    g.fillText(String(shownTroops), 0, t.type === 'factory' ? 3.5 : 1);
 
     g.restore();
 
@@ -3898,17 +3899,17 @@ export class TowerWarEngine {
     if (isOwned) {
       const maxL = getTowerMaxLanes(t.level);
       const usedL = this.lanes.filter((l) => l.fromId === t.id).length;
-      const dotR = 5.8;
-      const gap = 16;
-      const rowW = (maxL - 1) * gap + dotR * 2 + 12;
-      const rowH = dotR * 2 + 8;
-      const rowY = -r - 18;
+      const dotR = 4.8;
+      const gap = 13.5;
+      const rowW = (maxL - 1) * gap + dotR * 2 + 10;
+      const rowH = dotR * 2 + 6.5;
+      const rowY = -r - 14.5;
       const startX = -((maxL - 1) * gap) / 2;
 
       g.save();
       g.fillStyle = 'rgba(15, 23, 42, 0.88)';
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 1.6;
+      g.lineWidth = 1.5;
       this.roundRect(g, -rowW / 2, rowY - rowH / 2, rowW, rowH, rowH / 2);
       g.fill();
       g.stroke();
@@ -3921,13 +3922,13 @@ export class TowerWarEngine {
           g.fillStyle = '#ffffff';
           g.fill();
           g.strokeStyle = pal.light;
-          g.lineWidth = 1.4;
+          g.lineWidth = 1.3;
           g.stroke();
         } else {
           g.fillStyle = 'rgba(15, 23, 42, 0.4)';
           g.fill();
           g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-          g.lineWidth = 2;
+          g.lineWidth = 1.8;
           g.stroke();
         }
       }
@@ -3943,15 +3944,15 @@ export class TowerWarEngine {
           : t.type === 'factory'
             ? tr.towerCanvasFast
             : tr.towerCanvasBarracks;
-      const labelY = r + 20;
+      const labelY = r + 15.5;
       g.save();
-      g.font = '800 10.5px "Outfit", sans-serif';
+      g.font = '800 10px "Outfit", sans-serif';
       const textW = g.measureText(label).width;
-      const padH = 8;
+      const padH = 7;
       g.fillStyle = isOwned ? pal.deep : 'rgba(255, 255, 255, 0.9)';
       g.strokeStyle = isOwned ? 'rgba(255,255,255,0.65)' : '#cbd5e1';
-      g.lineWidth = 1.4;
-      this.roundRect(g, -textW / 2 - padH, labelY - 8, textW + padH * 2, 16, 4.5);
+      g.lineWidth = 1.3;
+      this.roundRect(g, -textW / 2 - padH, labelY - 7.5, textW + padH * 2, 15, 4.5);
       g.fill();
       g.stroke();
       g.fillStyle = isOwned ? '#ffffff' : '#334155';
@@ -3968,57 +3969,57 @@ export class TowerWarEngine {
       const by = -r * 0.56;
       g.fillStyle = '#0f172a';
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 2;
+      g.lineWidth = 1.8;
       g.beginPath();
-      g.arc(bx, by, 11.5, 0, Math.PI * 2);
+      g.arc(bx, by, 10, 0, Math.PI * 2);
       g.fill();
       g.stroke();
       g.fillStyle = '#fbbf24';
-      g.font = '800 12.5px "Outfit", sans-serif';
+      g.font = '800 11.5px "Outfit", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(String(t.level), bx, by + 0.5);
       g.restore();
     }
 
-    // Larger clickable golden ↑ Upgrade Badge on player towers ready to promote!
+    // Clickable golden ↑ Upgrade Badge on player towers ready to promote!
     if (upgradeReady) {
-      const bob = Math.sin(this.totalTime * 5 + t.pulsePhase) * 2.6;
+      const bob = Math.sin(this.totalTime * 5 + t.pulsePhase) * 2.4;
       const cost = getTowerUpgradeCost(t.level);
       g.save();
       g.translate(r * 0.9, -r * 0.56 + bob);
       // Soft halo
       g.fillStyle = 'rgba(245, 158, 11, 0.34)';
       g.beginPath();
-      g.arc(0, 0, 18.5, 0, Math.PI * 2);
+      g.arc(0, 0, 16, 0, Math.PI * 2);
       g.fill();
       // Badge button
       g.fillStyle = '#f59e0b';
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 2.6;
+      g.lineWidth = 2.4;
       g.beginPath();
-      g.arc(0, 0, 14.5, 0, Math.PI * 2);
+      g.arc(0, 0, 12.5, 0, Math.PI * 2);
       g.fill();
       g.stroke();
       // Crisp upward chevron
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 2.8;
+      g.lineWidth = 2.6;
       g.lineCap = 'round';
       g.lineJoin = 'round';
       g.beginPath();
-      g.moveTo(-5, 2.5);
-      g.lineTo(0, -3.5);
-      g.lineTo(5, 2.5);
+      g.moveTo(-4.5, 2.2);
+      g.lineTo(0, -3);
+      g.lineTo(4.5, 2.2);
       g.stroke();
-      // Subtle cost label below badge
+      // Crisp cost label below badge
       g.font = '800 9.5px "Outfit", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillStyle = '#92400e';
       g.strokeStyle = '#ffffff';
       g.lineWidth = 2.8;
-      g.strokeText(`${cost}`, 0, 20);
-      g.fillText(`${cost}`, 0, 20);
+      g.strokeText(`${cost}`, 0, 18);
+      g.fillText(`${cost}`, 0, 18);
       g.restore();
     }
 

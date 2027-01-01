@@ -18,11 +18,75 @@ type Archetype =
   | 'siege'
   | 'archipelago'
   | 'corridor'
+  | 'center_defense'
+  | 'center_citadel'
+  | 'diagonal_split'
+  | 'flank_ambush'
   | 'river_split'
   | 'river_island_neutral'
   | 'river_player_moat'
   | 'river_enemy_moat'
   | 'river_dual_moat';
+
+type MapOrientation = 'lr' | 'rl' | 'flip_y' | 'rot_180' | 'tb' | 'bt' | 'diag_a' | 'diag_b';
+
+const ORIENTATION_CYCLE: MapOrientation[] = [
+  'diag_a',
+  'tb',
+  'rl',
+  'diag_b',
+  'bt',
+  'rot_180',
+  'lr',
+  'flip_y',
+];
+
+function transformPoint(x: number, y: number, orient: MapOrientation): { x: number; y: number } {
+  const cx = 500;
+  const cy = 300;
+  switch (orient) {
+    case 'rl':
+      return { x: round(1000 - x), y: round(y) };
+    case 'flip_y':
+      return { x: round(x), y: round(600 - y) };
+    case 'rot_180':
+      return { x: round(1000 - x), y: round(600 - y) };
+    case 'tb': {
+      const nx = cx + ((y - cy) / 235) * 340;
+      const ny = cy + ((x - cx) / 365) * 205;
+      return { x: round(nx), y: round(ny) };
+    }
+    case 'bt': {
+      const nx = cx + ((y - cy) / 235) * 340;
+      const ny = cy - ((x - cx) / 365) * 205;
+      return { x: round(nx), y: round(ny) };
+    }
+    case 'diag_a':
+    case 'diag_b': {
+      const ang = orient === 'diag_a' ? 0.42 : -0.42;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      const u = (x - cx) / 390;
+      const v = (y - cy) / 215;
+      const ru = u * cos - v * sin;
+      const rv = u * sin + v * cos;
+      return {
+        x: round(cx + ru * 345),
+        y: round(cy + rv * 195),
+      };
+    }
+    case 'lr':
+    default:
+      return { x: round(x), y: round(y) };
+  }
+}
+
+function clampPlayable(p: { x: number; y: number }): { x: number; y: number } {
+  return {
+    x: round(Math.max(85, Math.min(915, p.x))),
+    y: round(Math.max(78, Math.min(522, p.y))),
+  };
+}
 
 // Fast deterministic PRNG (Mulberry32) so every level ID is identical on every device
 function createRng(seed: number): () => number {
@@ -64,9 +128,9 @@ function buildRiverPath(
   skew = 0
 ): { x: number; y: number }[] {
   const pts: { x: number; y: number }[] = [];
-  const yMin = -320;
-  const yMax = 920;
-  const steps = 20;
+  const yMin = -620;
+  const yMax = 1220;
+  const steps = 28;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const y = yMin + (yMax - yMin) * t;
@@ -82,9 +146,9 @@ function buildForkedArmPath(
   bulge: number
 ): { x: number; y: number }[] {
   const pts: { x: number; y: number }[] = [];
-  const yMin = -320;
-  const yMax = 920;
-  const steps = 24;
+  const yMin = -620;
+  const yMax = 1220;
+  const steps = 32;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const y = yMin + (yMax - yMin) * t;
@@ -251,6 +315,26 @@ const ARCHETYPE_SUBTITLES: Record<Archetype, Record<'fr' | 'de' | 'en', string>>
     de: 'Schnelles symmetrisches Duell um Gold- und Silbervorräte.',
     en: 'Fast mirrored clash around gold and silver supply caches.',
   },
+  center_defense: {
+    fr: 'Vous tenez le centre : repoussez l’assaut venu de tous les flancs.',
+    de: 'Du hältst das Zentrum – wehre Angriffe von allen Seiten ab.',
+    en: 'You hold the center—break out and repel flanking rivals.',
+  },
+  center_citadel: {
+    fr: 'Encerclez la forteresse centrale depuis vos positions opposées.',
+    de: 'Umzingele die zentrale Festung von gegenüberliegenden Flanken.',
+    en: 'Encircle the central rival stronghold from split positions.',
+  },
+  diagonal_split: {
+    fr: 'Les deux camps occupent des coins opposés : attaquez en croix.',
+    de: 'Beide Lager halten gegenüberliegende Ecken – kreuze die Linien.',
+    en: 'Both sides hold opposite corners in a fierce cross-map duel.',
+  },
+  flank_ambush: {
+    fr: 'Exploitez votre avant-poste avancé pour prendre l’ennemi à revers.',
+    de: 'Nutze deinen vorgeschobenen Posten für einen Flankenangriff.',
+    en: 'Use your forward outpost to ambush the rival flanks.',
+  },
   river_split: {
     fr: 'Bâtissez vos ponts sur la rivière pour lancer l’assaut sur la rive opposée.',
     de: 'Baue Brücken über den Fluss, um das andere Ufer anzugreifen.',
@@ -336,15 +420,27 @@ function maybeMirrorType(rng: () => number): TowerType {
 }
 
 const DRY_ARCHETYPES: Archetype[] = [
+  'center_defense',
+  'diagonal_split',
   'twin_bridge',
+  'center_citadel',
   'crossroads',
+  'flank_ambush',
   'triad',
   'siege',
   'archipelago',
   'corridor',
 ];
 
-const LAND_ONLY_ARCHETYPES: Archetype[] = ['crossroads', 'triad', 'corridor'];
+const LAND_ONLY_ARCHETYPES: Archetype[] = [
+  'center_defense',
+  'diagonal_split',
+  'center_citadel',
+  'flank_ambush',
+  'crossroads',
+  'triad',
+  'corridor',
+];
 
 const RIVER_ARCHETYPES: Archetype[] = [
   'river_split',
@@ -374,8 +470,11 @@ export function generateLevel(id: number): LevelDef {
       ? RIVER_ARCHETYPES[(id - 11) % RIVER_ARCHETYPES.length]
       : pick(rng, RIVER_ARCHETYPES)
     : id <= 10
-      ? LAND_ONLY_ARCHETYPES[(id - 9 + Math.floor(rng() * 2)) % LAND_ONLY_ARCHETYPES.length]
-      : DRY_ARCHETYPES[(id - 9 + Math.floor(rng() * 2)) % DRY_ARCHETYPES.length];
+      ? LAND_ONLY_ARCHETYPES[(id - 9) % LAND_ONLY_ARCHETYPES.length]
+      : DRY_ARCHETYPES[(id * 3 + Math.floor(rng() * 2)) % DRY_ARCHETYPES.length];
+
+  // Rotate/mirror/swap axes so consecutive maps rarely share the same starting side
+  const orientation: MapOrientation = ORIENTATION_CYCLE[(id * 3 + (useRiver ? 1 : 0)) % ORIENTATION_CYCLE.length];
 
   // Rhythmic flat-ish difficulty curve: gentle oscillation every 5 levels for variety
   const cycleWave = ((id % 5) - 2) * 0.02; // -0.04 .. +0.04
@@ -720,6 +819,83 @@ export function generateLevel(id: number): LevelDef {
     pushMine(560, 300);
     pushMinefield(280, 365, 3, 40, 24);
     pushMinefield(720, 235, 3, 40, 24);
+  } else if (archetype === 'center_defense') {
+    // Player holds the center and fights outward against opposite flanks/corners
+    pushTower({ id: 'p1', x: 500, y: 300, faction: 'player', type: 'fortress', level: 2, troops: 22 });
+    pushTower({ id: 'p2', x: 500, y: 145, faction: 'player', type: 'factory', level: 1, troops: 16 });
+    pushTower({ id: 'n1', x: 330, y: 205, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 670, y: 205, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n3', x: 330, y: 395, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n4', x: 670, y: 395, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n5', x: 500, y: 465, faction: 'neutral', type: 'factory', level: 1, troops: 9 });
+    pushTower({ id: 'e1', x: 155, y: 165, faction: 'enemyA', type: 'normal', level: 2, troops: 16 });
+    pushTower({ id: 'e2', x: 845, y: 165, faction: hasEnemyB ? 'enemyB' : 'enemyA', type: 'factory', level: 1, troops: 14 });
+    pushTower({ id: 'e3', x: 155, y: 435, faction: hasEnemyB ? 'enemyB' : 'enemyA', type: 'normal', level: 1, troops: 14 });
+    pushTower({ id: 'e4', x: 845, y: 435, faction: 'enemyA', type: 'fortress', level: 2, troops: 16 });
+    pushNode(265, 300, 'gold');
+    pushNode(735, 300, 'gold');
+    pushNode(390, 120, 'silver');
+    pushNode(610, 480, 'silver');
+    pushMine(415, 300);
+    pushMine(585, 300);
+    pushMinefield(500, 385, 3, 44, 20);
+  } else if (archetype === 'center_citadel') {
+    // Enemy stronghold sits in the center while player encircles from opposite flanks
+    pushTower({ id: 'e1', x: 500, y: 300, faction: 'enemyA', type: 'fortress', level: 2, troops: 24 });
+    pushTower({ id: 'e2', x: 500, y: 135, faction: hasEnemyB ? 'enemyB' : 'enemyA', type: 'factory', level: 1, troops: 14 });
+    pushTower({ id: 'e3', x: 500, y: 465, faction: 'enemyA', type: 'normal', level: 1, troops: 14 });
+    pushTower({ id: 'n1', x: 325, y: 185, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 675, y: 185, faction: 'neutral', type: 'factory', level: 1, troops: 8 });
+    pushTower({ id: 'n3', x: 325, y: 415, faction: 'neutral', type: 'factory', level: 1, troops: 8 });
+    pushTower({ id: 'n4', x: 675, y: 415, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'p1', x: 155, y: 160, faction: 'player', type: 'factory', level: 2, troops: 19 });
+    pushTower({ id: 'p2', x: 845, y: 440, faction: 'player', type: 'normal', level: 2, troops: 19 });
+    pushTower({ id: 'e4', x: 845, y: 160, faction: hasEnemyB ? 'enemyB' : 'enemyA', type: 'normal', level: 1, troops: 12 });
+    pushTower({ id: 'p3', x: 155, y: 440, faction: 'player', type: 'normal', level: 1, troops: 12 });
+    pushNode(255, 300, 'gold');
+    pushNode(745, 300, 'gold');
+    pushNode(390, 470, 'silver');
+    pushNode(610, 130, 'silver');
+    pushMine(405, 255);
+    pushMine(595, 345);
+    pushMinefield(410, 365, 3, 36, 20);
+  } else if (archetype === 'diagonal_split') {
+    // Both factions occupy opposite corners in an X-shaped showdown
+    pushTower({ id: 'p1', x: 165, y: 160, faction: 'player', type: 'factory', level: 2, troops: 19 });
+    pushTower({ id: 'p2', x: 835, y: 440, faction: 'player', type: 'fortress', level: 2, troops: 18 });
+    pushTower({ id: 'e1', x: 835, y: 160, faction: 'enemyA', type: 'fortress', level: 2, troops: 18 });
+    pushTower({ id: 'e2', x: 165, y: 440, faction: hasEnemyB ? 'enemyB' : 'enemyA', type: 'factory', level: 2, troops: 18 });
+    pushTower({ id: 'n1', x: 500, y: 300, faction: 'neutral', type: 'factory', level: 2, troops: 12 });
+    pushTower({ id: 'n2', x: 345, y: 155, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n3', x: 655, y: 155, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n4', x: 345, y: 445, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n5', x: 655, y: 445, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushNode(260, 300, 'gold');
+    pushNode(740, 300, 'gold');
+    pushNode(500, 125, 'silver');
+    pushNode(500, 475, 'silver');
+    pushMine(380, 230);
+    pushMine(620, 370);
+    pushMinefield(500, 215, 2, 40, 18);
+  } else if (archetype === 'flank_ambush') {
+    // Player gets a main cluster on one side plus an advanced outpost behind rival neutrals
+    pushTower({ id: 'p1', x: 180, y: 430, faction: 'player', type: 'normal', level: 2, troops: 20 });
+    pushTower({ id: 'p2', x: 325, y: 440, faction: 'player', type: 'factory', level: 1, troops: 15 });
+    pushTower({ id: 'p3', x: 745, y: 145, faction: 'player', type: 'fortress', level: 1, troops: 14 });
+    pushTower({ id: 'n1', x: 180, y: 215, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n2', x: 365, y: 255, faction: 'neutral', type: 'factory', level: 1, troops: 8 });
+    pushTower({ id: 'n3', x: 525, y: 170, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'n4', x: 525, y: 405, faction: 'neutral', type: 'fortress', level: 1, troops: 9 });
+    pushTower({ id: 'n5', x: 675, y: 315, faction: 'neutral', type: 'normal', level: 1, troops: 7 });
+    pushTower({ id: 'e1', x: 845, y: 280, faction: 'enemyA', type: 'factory', level: 2, troops: 18 });
+    pushTower({ id: 'e2', x: 825, y: 455, faction: 'enemyA', type: 'normal', level: 2, troops: 17 });
+    pushTower({ id: 'e3', x: 345, y: 125, faction: hasEnemyB ? 'enemyB' : 'enemyA', type: 'fortress', level: 1, troops: 14 });
+    pushNode(490, 290, 'gold');
+    pushNode(215, 325, 'silver');
+    pushNode(685, 465, 'gold');
+    pushMine(430, 320);
+    pushMine(620, 210);
+    pushMinefield(650, 395, 3, 38, 22);
   } else {
     // corridor
     pushTower({ id: 'p1', x: 145, y: 165, faction: 'player', type: 'fortress', level: 1, troops: 14 });
@@ -745,6 +921,120 @@ export function generateLevel(id: number): LevelDef {
     water = undefined;
     bridges = undefined;
     requiresBridges = undefined;
+  }
+
+  // Apply spatial orientation transform so starts rotate across Left/Right/Top/Bottom/Diagonals
+  if (orientation !== 'lr') {
+    for (const t of towers) {
+      const p = clampPlayable(transformPoint(t.x, t.y, orientation));
+      t.x = p.x;
+      t.y = p.y;
+    }
+    for (const n of nodes) {
+      const p = clampPlayable(transformPoint(n.x, n.y, orientation));
+      n.x = p.x;
+      n.y = p.y;
+    }
+    for (const m of mines) {
+      const p = clampPlayable(transformPoint(m.x, m.y, orientation));
+      m.x = p.x;
+      m.y = p.y;
+    }
+    for (const mf of minefields) {
+      const p = clampPlayable(transformPoint(mf.cx, mf.cy, orientation));
+      mf.cx = p.x;
+      mf.cy = p.y;
+    }
+    if (water) {
+      const islandCollars = water
+        .filter((z) => z.innerRx && z.innerRy && Math.abs(z.x - 500) <= 5 && Math.abs(z.y - 300) <= 5)
+        .map((z) => {
+          const c = transformPoint(z.x, z.y, orientation);
+          return {
+            cx: c.x,
+            cy: c.y,
+            innerR: round(Math.max(44, Math.max(z.innerRx!, z.innerRy!) * 0.96)),
+          };
+        });
+
+      water = water.map((w) => {
+        if (w.path && w.path.length >= 2) {
+          const tc = transformPoint(w.x, w.y, orientation);
+          const halfW = (w.width ?? 54) * 0.5;
+          // Do NOT clamp river polylines so they extend seamlessly beyond every screen edge
+          const transformedPath = w.path.map((pt) => {
+            const p = transformPoint(pt.x, pt.y, orientation);
+            // Guarantee forked arms stay outside any central island collar in rotated/transposed orientations
+            for (const col of islandCollars) {
+              const dx = p.x - col.cx;
+              const dy = p.y - col.cy;
+              const dist = Math.hypot(dx, dy);
+              const minCenterDist = col.innerR + halfW; // keeps forked arms outside the dry island while meeting the outer collar
+              if (dist < minCenterDist && dist > 0.01) {
+                const scale = minCenterDist / dist;
+                return {
+                  x: round(col.cx + dx * scale),
+                  y: round(col.cy + dy * scale),
+                };
+              }
+            }
+            return p;
+          });
+          return {
+            ...w,
+            x: tc.x,
+            y: tc.y,
+            path: transformedPath,
+          };
+        }
+        const c = transformPoint(w.x, w.y, orientation);
+        if (w.innerRx && w.innerRy) {
+          // Keep island moats cleanly circular around their transformed tower
+          const outer = Math.max(w.rx, w.ry);
+          const inner = Math.max(w.innerRx, w.innerRy);
+          return {
+            ...w,
+            x: c.x,
+            y: c.y,
+            rx: round(Math.max(68, outer * 0.94)),
+            ry: round(Math.max(68, outer * 0.94)),
+            innerRx: round(Math.max(42, inner * 0.96)),
+            innerRy: round(Math.max(42, inner * 0.96)),
+            rot: 0,
+          };
+        }
+        // Decorative ellipse water (non-moat): align axis rotation precisely with transformed towers/bridges
+        const swap = orientation === 'tb' || orientation === 'bt';
+        if (orientation === 'diag_a' || orientation === 'diag_b') {
+          const pTop = transformPoint(w.x + Math.sin(w.rot) * 120, w.y - Math.cos(w.rot) * 120, orientation);
+          const pBot = transformPoint(w.x - Math.sin(w.rot) * 120, w.y + Math.cos(w.rot) * 120, orientation);
+          const rot = Math.atan2(pTop.x - pBot.x, -(pTop.y - pBot.y));
+          return {
+            ...w,
+            x: c.x,
+            y: c.y,
+            rx: w.rx,
+            ry: w.ry,
+            rot,
+          };
+        }
+        return {
+          ...w,
+          x: c.x,
+          y: c.y,
+          rx: swap ? w.ry : w.rx,
+          ry: swap ? w.rx : w.ry,
+          rot: orientation === 'rl' || orientation === 'flip_y' ? -w.rot : w.rot,
+        };
+      });
+    }
+    if (bridges) {
+      bridges = bridges.map((b) => {
+        const p1 = transformPoint(b.x1, b.y1, orientation);
+        const p2 = transformPoint(b.x2, b.y2, orientation);
+        return { ...b, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
+      });
+    }
   }
 
   const goldReward = round(170 + (isBossMilestone ? 85 : (id % 5) * 14));
